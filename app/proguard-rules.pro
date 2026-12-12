@@ -1,0 +1,3 @@
+-keep class com.admoss.reelio.data.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn org.jspecify.annotations.**

@@ -25,6 +25,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.admoss.reelio.data.Episode
 import com.admoss.reelio.data.Media
@@ -67,6 +70,7 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
         if (g == null) all else all.filter { m -> m.genres.split(",").map { it.trim() }.contains(g) }
     }
 
+    val heroList = remember(all) { all.take(5) }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +90,7 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
                 }
             }
         } else {
-            item { Hero(all.take(5), onOpen, onPlay) }
+            item { Hero(heroList, onOpen, onPlay) }
             if (genres.isNotEmpty()) {
                 item {
                     Column {
@@ -245,60 +249,78 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
     var del by remember { mutableStateOf(false) }
     var notes by remember(m?.id) { mutableStateOf(m?.notes ?: "") }
     val open = remember { mutableStateMapOf<Int, Boolean>() }
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val seasons = remember(eps) { eps.groupBy { it.season }.toSortedMap().entries.toList() }
     val media = m
     if (media == null) {
         Box(Modifier.fillMaxSize())
         return
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(360.dp)) {
-            PosterImage(media, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Bg), startY = 300f)))
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.statusBarsPadding().padding(8.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
-            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-            Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(media.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(infoLine(media, eps), color = TextDim, fontSize = 13.sp)
-                if (media.rating.isNotBlank()) Text("★ ${media.rating}", color = Green1, fontWeight = FontWeight.Bold)
+    // LazyColumn: بيرسم الحلقات الظاهرة بس، فالمسلسلات الطويلة تفضل سلسة
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Box(Modifier.fillMaxWidth().height(360.dp)) {
+                PosterImage(media, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Bg), startY = 300f)))
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.statusBarsPadding().padding(8.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(media.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(infoLine(media, eps), color = TextDim, fontSize = 13.sp)
+                    if (media.rating.isNotBlank()) Text("★ ${media.rating}", color = Green1, fontWeight = FontWeight.Bold)
+                }
             }
         }
-
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ActionItem(if (media.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "المفضلة",
-                if (media.favorite) Green1 else Color.White) { vm.toggleFav(media) }
-            ActionItem(Icons.Default.Edit, "تعديل") { edit = true }
-            ActionItem(Icons.Default.Image, "البوستر") { onPoster(media.id) }
-            ActionItem(Icons.Default.Delete, "حذف") { del = true }
-        }
-
-        GreenButton(
-            if (media.progress > 0f) "كمّل المشاهدة" else if (media.isSeries) "شغّل المسلسل" else "شغّل الفيلم",
-            Modifier.fillMaxWidth().padding(16.dp), Icons.Default.PlayArrow
-        ) {
-            val t = eps.firstOrNull { !it.watched } ?: eps.firstOrNull()
-            if (t != null) onPlay(media.id, t.id)
-        }
-
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            val tabs = buildList {
-                add(0 to "عن العمل")
-                if (media.isSeries) add(1 to "الحلقات")
-                add(2 to "ملاحظاتي")
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ActionItem(if (media.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "المفضلة",
+                    if (media.favorite) Green1 else Color.White) { vm.toggleFav(media) }
+                ActionItem(Icons.Default.Edit, "تعديل") { edit = true }
+                ActionItem(Icons.Default.Image, "البوستر") { onPoster(media.id) }
+                if (media.isSeries && media.folderUri != null) {
+                    ActionItem(Icons.Default.Refresh, "تحديث") {
+                        scope.launch {
+                            val r = vm.rescan(media)
+                            val msg = if (r == null) "معرفتش أقرا الفولدر" else "اتضاف ${r.first} حلقة، واتشال ${r.second}"
+                            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                ActionItem(Icons.Default.Delete, "حذف") { del = true }
             }
-            tabs.forEach { (i, label) ->
-                Column(Modifier.clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, color = if (tab == i) Color.White else TextDim, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.padding(top = 6.dp).width(36.dp).height(2.dp).background(if (tab == i) Green1 else Color.Transparent))
+        }
+        item {
+            GreenButton(
+                if (media.progress > 0f) "كمّل المشاهدة" else if (media.isSeries) "شغّل المسلسل" else "شغّل الفيلم",
+                Modifier.fillMaxWidth().padding(16.dp), Icons.Default.PlayArrow
+            ) {
+                val t = eps.firstOrNull { !it.watched } ?: eps.firstOrNull()
+                if (t != null) onPlay(media.id, t.id)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                val tabs = buildList {
+                    add(0 to "عن العمل")
+                    if (media.isSeries) add(1 to "الحلقات")
+                    add(2 to "ملاحظاتي")
+                }
+                tabs.forEach { (i, label) ->
+                    Column(Modifier.clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(label, color = if (tab == i) Color.White else TextDim, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.padding(top = 6.dp).width(36.dp).height(2.dp).background(if (tab == i) Green1 else Color.Transparent))
+                    }
                 }
             }
         }
 
-        Column(Modifier.padding(16.dp)) {
-            when (tab) {
-                0 -> {
+        when (tab) {
+            0 -> item {
+                Column(Modifier.padding(16.dp)) {
                     val gs = media.genres.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                     if (gs.isNotEmpty()) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,39 +334,41 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                     InfoRow("الجودة", eps.maxOfOrNull { it.height }?.takeIf { it > 0 }?.let { "${it}p" } ?: "")
                     InfoRow("الحجم", eps.sumOf { it.sizeBytes }.takeIf { it > 0 }?.let { fmtSize(it) } ?: "")
                 }
-                1 -> {
-                    eps.groupBy { it.season }.toSortedMap().forEach { (season, list) ->
-                        val expanded = open[season] ?: (season == eps.first().season)
+            }
+            1 -> seasons.forEach { (season, list) ->
+                val expanded = open[season] ?: (season == seasons.first().key)
+                item(key = "s$season") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Surface2).clickable { open[season] = !expanded }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("الموسم $season", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("${list.size} حلقة", color = TextDim, fontSize = 12.sp)
+                        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                    }
+                }
+                if (expanded) {
+                    items(list, key = { it.id }) { e ->
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Surface2).clickable { open[season] = !expanded }.padding(16.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp))
+                                .clickable { onPlay(media.id, e.id) }.padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("الموسم $season", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("${list.size} حلقة", color = TextDim, fontSize = 12.sp)
-                            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-                        }
-                        if (expanded) {
-                            list.forEach { e ->
-                                Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                        .clickable { onPlay(media.id, e.id) }.padding(horizontal = 8.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("${e.number}", color = Green1, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (e.durationMs > 0) Text(fmtTime(e.durationMs), color = TextDim, fontSize = 12.sp)
-                                    }
-                                    if (e.watched) Icon(Icons.Default.Check, null, tint = Green1)
-                                    else if (e.positionMs > 0 && e.durationMs > 0)
-                                        Text("${e.positionMs * 100 / e.durationMs}%", color = TextDim, fontSize = 12.sp)
-                                }
+                            Text("${e.number}", color = Green1, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (e.durationMs > 0) Text(fmtTime(e.durationMs), color = TextDim, fontSize = 12.sp)
                             }
+                            if (e.watched) Icon(Icons.Default.Check, null, tint = Green1)
+                            else if (e.positionMs > 0 && e.durationMs > 0)
+                                Text("${e.positionMs * 100 / e.durationMs}%", color = TextDim, fontSize = 12.sp)
                         }
                     }
                 }
-                else -> {
+            }
+            else -> item {
+                Column(Modifier.padding(16.dp)) {
                     OutlinedTextField(
                         value = notes, onValueChange = { notes = it },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),

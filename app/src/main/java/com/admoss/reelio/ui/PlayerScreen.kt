@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +43,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,6 +65,7 @@ import androidx.media3.ui.PlayerView
 import com.admoss.reelio.data.Episode
 import com.admoss.reelio.data.VM
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -81,11 +87,12 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
     val ctx = LocalContext.current
     val activity = ctx as Activity
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
 
     val exo = remember {
         ExoPlayer.Builder(ctx).build().apply {
             val start = list.indexOfFirst { it.id == episodeId }.coerceAtLeast(0)
-            setMediaItems(list.map { MediaItem.Builder().setUri(it.uri).setMediaId(it.id.toString()).build() })
+            setMediaItems(list.map { buildItem(it) })
             val e = list[start]
             seekTo(start, if (e.watched) 0L else e.positionMs)
             prepare()
@@ -93,17 +100,32 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
         }
     }
 
+    // الحالات اللي بتتغير نادراً بس هي اللي في المستوى ده. الوقت والموضع ليهم composable لوحدهم
+    // عشان الشاشة كلها ماتتعملش recompose كل ربع ثانية.
     var playing by remember { mutableStateOf(true) }
-    var pos by remember { mutableLongStateOf(0L) }
-    var dur by remember { mutableLongStateOf(0L) }
     var index by remember { mutableIntStateOf(exo.currentMediaItemIndex) }
     var tracks by remember { mutableStateOf(exo.currentTracks) }
     var show by remember { mutableStateOf(true) }
-    var touch by remember { mutableIntStateOf(0) }
-    var drag by remember { mutableStateOf<Float?>(null) }
     var zoom by remember { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
+    val lastTouch = remember { longArrayOf(System.currentTimeMillis()) }
+    val touch: () -> Unit = { lastTouch[0] = System.currentTimeMillis() }
+
+    val pickSub = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) scope.launch {
+            val i = exo.currentMediaItemIndex.coerceIn(0, list.lastIndex)
+            val r = vm.setSubtitle(list[i].id, u)
+            if (r != null) {
+                val p = exo.currentPosition
+                exo.replaceMediaItem(i, buildItem(list[i].copy(subUri = r.first, subMime = r.second)))
+                exo.seekTo(i, p)
+                Toast.makeText(ctx, "تم إضافة الترجمة", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(ctx, "معرفتش أقرا ملف الترجمة", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     DisposableEffect(Unit) {
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -134,24 +156,29 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
         }
     }
 
+    // حفظ التقدم كل 5 ثواني من غير أي state بيتغير (يعني من غير recompose)
     LaunchedEffect(exo) {
-        var tick = 0
         while (true) {
-            pos = exo.currentPosition
-            dur = exo.duration.coerceAtLeast(0L)
-            tick++
-            if (tick % 10 == 0 && dur > 0) {
+            delay(5000)
+            val d = exo.duration
+            if (d > 0) {
                 val i = exo.currentMediaItemIndex.coerceIn(0, list.lastIndex)
-                vm.saveProgress(mediaId, list[i].id, pos, dur)
+                vm.saveProgress(mediaId, list[i].id, exo.currentPosition, d)
             }
-            delay(500)
         }
     }
 
-    LaunchedEffect(show, touch, playing) {
+    // إخفاء الأزرار تلقائي بعد 3.5 ثانية من آخر لمسة (من غير state بيتغير مع كل لمسة)
+    LaunchedEffect(show, playing) {
         if (show && playing) {
-            delay(3500)
-            show = false
+            touch()
+            while (true) {
+                delay(500)
+                if (System.currentTimeMillis() - lastTouch[0] > 3500) {
+                    show = false
+                    break
+                }
+            }
         }
     }
 
@@ -178,11 +205,11 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { show = !show; touch++ },
+                    onTap = { show = !show; touch() },
                     onDoubleTap = { o ->
                         val d = if (o.x < size.width / 2) -10_000L else 10_000L
                         exo.seekTo((exo.currentPosition + d).coerceIn(0L, exo.duration.coerceAtLeast(0L)))
-                        touch++
+                        touch()
                     }
                 )
             }
@@ -208,37 +235,22 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(170.dp)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                 )
-                VolumePill(Modifier.align(Alignment.CenterEnd).padding(end = 24.dp))
+                VolumePill(Modifier.align(Alignment.CenterEnd).padding(end = 24.dp), touch)
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
-                    val d = drag
-                    val frac = d ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-                    val shown = if (d != null) (d * dur).toLong() else pos
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(fmtTime(shown), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        SeekBar(
-                            frac,
-                            onSeek = { drag = it; touch++ },
-                            onDone = {
-                                drag?.let { f -> exo.seekTo((f * dur).toLong()) }
-                                drag = null
-                            },
-                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-                        )
-                        Text(fmtTime(dur), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    SeekRow(exo, touch)
                     Row(
                         Modifier.fillMaxWidth().padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RoundBtn(Icons.Default.AspectRatio, 38.dp) { zoom = (zoom + 1) % 3; touch++ }
-                        RoundBtn(Icons.Default.SkipPrevious, 38.dp, enabled = list.size > 1) { exo.seekToPreviousMediaItem(); touch++ }
+                        RoundBtn(Icons.Default.AspectRatio, 38.dp) { zoom = (zoom + 1) % 3; touch() }
+                        RoundBtn(Icons.Default.SkipPrevious, 38.dp, enabled = list.size > 1) { exo.seekToPreviousMediaItem(); touch() }
                         RoundBtn(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, 58.dp) {
                             if (exo.isPlaying) exo.pause() else exo.play()
-                            touch++
+                            touch()
                         }
-                        RoundBtn(Icons.Default.SkipNext, 38.dp, enabled = list.size > 1) { exo.seekToNextMediaItem(); touch++ }
+                        RoundBtn(Icons.Default.SkipNext, 38.dp, enabled = list.size > 1) { exo.seekToNextMediaItem(); touch() }
                         RoundBtn(Icons.Default.Settings, 38.dp) { settings = true }
                     }
                 }
@@ -273,6 +285,7 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
                         }
                     }
                     Text("الترجمة", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    TextButton(onClick = { pickSub.launch(arrayOf("*/*")) }) { Text("+ إضافة ملف ترجمة (srt / vtt / ass)") }
                     TrackRow("إيقاف", text.none { it.isSelected }) {
                         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
@@ -292,6 +305,23 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun buildItem(e: Episode): MediaItem {
+    val b = MediaItem.Builder().setUri(e.uri).setMediaId(e.id.toString())
+    val s = e.subUri
+    if (s != null) {
+        b.setSubtitleConfigurations(
+            listOf(
+                MediaItem.SubtitleConfiguration.Builder(Uri.parse(s))
+                    .setMimeType(e.subMime ?: "application/x-subrip")
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .build()
+            )
+        )
+    }
+    return b.build()
+}
+
 private fun trackLabel(f: Format, i: Int): String = f.label ?: f.language ?: "Track ${i + 1}"
 
 @Composable
@@ -303,13 +333,46 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RoundBtn(icon: ImageVector, size: androidx.compose.ui.unit.Dp, enabled: Boolean = true, onClick: () -> Unit) {
+private fun RoundBtn(icon: ImageVector, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(size).alpha(if (enabled) 1f else 0.4f).clip(CircleShape)
             .background(Color.White.copy(alpha = 0.92f)).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, tint = Color.Black, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/** صف الوقت + شريط التقدم: هو الوحيد اللي بيتحدث كل 250ms، وبيقف لوحده لما الأزرار تختفي */
+@Composable
+private fun SeekRow(exo: ExoPlayer, touch: () -> Unit) {
+    var pos by remember { mutableLongStateOf(exo.currentPosition) }
+    var dur by remember { mutableLongStateOf(exo.duration.coerceAtLeast(0L)) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(exo) {
+        while (true) {
+            if (drag == null) {
+                pos = exo.currentPosition
+                dur = exo.duration.coerceAtLeast(0L)
+            }
+            delay(250)
+        }
+    }
+    val d = drag
+    val frac = d ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val shown = if (d != null) (d * dur).toLong() else pos
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(fmtTime(shown), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        SeekBar(
+            frac,
+            onSeek = { drag = it; touch() },
+            onDone = {
+                drag?.let { f -> exo.seekTo((f * dur).toLong()) }
+                drag = null
+            },
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
+        )
+        Text(fmtTime(dur), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -340,7 +403,7 @@ private fun SeekBar(frac: Float, onSeek: (Float) -> Unit, onDone: () -> Unit, mo
 }
 
 @Composable
-private fun VolumePill(modifier: Modifier = Modifier) {
+private fun VolumePill(modifier: Modifier, touch: () -> Unit) {
     val ctx = LocalContext.current
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val max = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -349,6 +412,7 @@ private fun VolumePill(modifier: Modifier = Modifier) {
     fun set(f: Float) {
         v = f.coerceIn(0f, 1f)
         am.setStreamVolume(AudioManager.STREAM_MUSIC, (v * max).roundToInt(), 0)
+        touch()
     }
     Column(
         modifier.width(40.dp).height(200.dp).clip(RoundedCornerShape(20.dp))

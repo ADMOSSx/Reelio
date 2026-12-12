@@ -2,6 +2,8 @@ package com.admoss.reelio.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "media")
@@ -17,7 +19,8 @@ data class Media(
     val favorite: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     val lastPlayedAt: Long = 0,
-    val progress: Float = 0f
+    val progress: Float = 0f,
+    val folderUri: String? = null
 )
 
 @Entity(
@@ -39,7 +42,9 @@ data class Episode(
     val positionMs: Long = 0,
     val watched: Boolean = false,
     val sizeBytes: Long = 0,
-    val height: Int = 0
+    val height: Int = 0,
+    val subUri: String? = null,
+    val subMime: String? = null
 )
 
 @Dao
@@ -75,17 +80,34 @@ interface MediaDao {
 
     @Query("UPDATE media SET lastPlayedAt = :t, progress = :p WHERE id = :id")
     suspend fun touch(id: Long, t: Long, p: Float)
+
+    @Query("SELECT * FROM episodes WHERE id = :id")
+    suspend fun episode(id: Long): Episode?
+
+    @Update suspend fun updateEpisode(e: Episode)
+
+    @Query("DELETE FROM episodes WHERE id IN (:ids)")
+    suspend fun deleteEpisodes(ids: List<Long>)
 }
 
-@Database(entities = [Media::class, Episode::class], version = 1, exportSchema = false)
+@Database(entities = [Media::class, Episode::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MediaDao
 
     companion object {
         @Volatile private var inst: AppDb? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE episodes ADD COLUMN subUri TEXT")
+                db.execSQL("ALTER TABLE episodes ADD COLUMN subMime TEXT")
+                db.execSQL("ALTER TABLE media ADD COLUMN folderUri TEXT")
+            }
+        }
+
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "reelio.db")
-                .build().also { inst = it }
+                .addMigrations(MIGRATION_1_2).build().also { inst = it }
         }
     }
 }

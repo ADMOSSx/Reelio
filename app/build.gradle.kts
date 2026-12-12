@@ -13,10 +13,30 @@ android {
         applicationId = "com.admoss.reelio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
     }
-    buildTypes { release { isMinifyEnabled = false } }
+
+    // مفتاح توقيع ثابت: كل نسخة جديدة تتثبت فوق القديمة من غير ما تمسح التطبيق.
+    // (ده مفتاح للاستخدام الشخصي. لو هتنشر على Play Store استخدم مفتاحك الخاص)
+    signingConfigs {
+        create("reelio") {
+            storeFile = file("reelio.jks")
+            storePassword = "reelio123"
+            keyAlias = "reelio"
+            keyPassword = "reelio123"
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig = signingConfigs.getByName("reelio") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("reelio")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -42,4 +62,5 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }
