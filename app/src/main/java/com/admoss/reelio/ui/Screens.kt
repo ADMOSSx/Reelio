@@ -25,13 +25,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.admoss.reelio.data.Episode
 import com.admoss.reelio.data.Media
+import com.admoss.reelio.data.Storage
 import com.admoss.reelio.data.VM
+import java.io.File
 
 private fun subtitle(m: Media): String {
     val g = m.genres.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }
@@ -58,7 +61,7 @@ fun MediaCard(m: Media, modifier: Modifier = Modifier, showProgress: Boolean = f
 }
 
 @Composable
-fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: () -> Unit) {
+fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     var genre by remember { mutableStateOf<String?>(null) }
@@ -74,7 +77,8 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Reelio", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Green1)
+                Text("Reelio", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Green1, modifier = Modifier.weight(1f))
+                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, null, tint = TextDim) }
             }
         }
         if (all.isEmpty()) {
@@ -247,6 +251,8 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
     var tab by remember { mutableIntStateOf(0) }
     var edit by remember { mutableStateOf(false) }
     var del by remember { mutableStateOf(false) }
+    var chooseSeason by remember { mutableStateOf(false) }
+    var browseSeason by remember { mutableStateOf<Int?>(null) }
     var notes by remember(m?.id) { mutableStateOf(m?.notes ?: "") }
     val open = remember { mutableStateMapOf<Int, Boolean>() }
     val scope = rememberCoroutineScope()
@@ -258,6 +264,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         return
     }
 
+    val fileBased = media.folderUri?.startsWith("file:") == true
     // LazyColumn: بيرسم الحلقات الظاهرة بس، فالمسلسلات الطويلة تفضل سلسة
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -290,6 +297,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                         }
                     }
                 }
+                if (fileBased && media.isSeries) ActionItem(Icons.Default.Add, "حلقات") { chooseSeason = true }
                 ActionItem(Icons.Default.Delete, "حذف") { del = true }
             }
         }
@@ -381,6 +389,36 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         }
     }
 
+    if (chooseSeason) {
+        val dirSeasons = remember(media.folderUri) {
+            File(Uri.parse(media.folderUri ?: "").path ?: "").listFiles()?.count { it.isDirectory } ?: 0
+        }
+        val top = maxOf(eps.maxOfOrNull { it.season } ?: 0, dirSeasons, 1) + 1
+        AlertDialog(
+            onDismissRequest = { chooseSeason = false },
+            title = { Text("إضافة حلقات لأنهي موسم؟") },
+            text = {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in 1..top) Chip("موسم $s", false) { chooseSeason = false; browseSeason = s }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { chooseSeason = false }) { Text("إلغاء") } }
+        )
+    }
+    browseSeason?.let { s ->
+        FileBrowser("اختار حلقات الموسم $s", BrowseMode.VIDEOS, Storage.defaultStart(), onDismiss = { browseSeason = null }) { files ->
+            browseSeason = null
+            if (!Storage.granted(ctx)) {
+                Toast.makeText(ctx, "محتاج صلاحية الوصول لكل الملفات", Toast.LENGTH_LONG).show()
+            } else {
+                scope.launch {
+                    val n = vm.addEpisodes(media, files, s)
+                    Toast.makeText(ctx, if (n < 0) "مقدرتش أوصل لفولدر المسلسل" else "اتنقل $n ملف", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     if (edit) {
         var t by remember { mutableStateOf(media.title) }
         var y by remember { mutableStateOf(media.year) }
@@ -410,8 +448,18 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         AlertDialog(
             onDismissRequest = { del = false },
             title = { Text("حذف من المكتبة؟") },
-            text = { Text("هيتشال من التطبيق بس، ملفات الفيديو هتفضل زي ما هي على تليفونك.") },
-            confirmButton = { TextButton(onClick = { del = false; vm.delete(media); onBack() }) { Text("حذف") } },
+            text = {
+                Text(
+                    if (fileBased) "«حذف مع الملفات» بيمسح فولدر العمل كله من تليفونك. «حذف من التطبيق» بيشيله من القائمة بس والملفات تفضل مكانها."
+                    else "هيتشال من التطبيق بس، ملفات الفيديو هتفضل زي ما هي على تليفونك."
+                )
+            },
+            confirmButton = {
+                Row {
+                    if (fileBased) TextButton(onClick = { del = false; vm.delete(media, true); onBack() }) { Text("حذف مع الملفات") }
+                    TextButton(onClick = { del = false; vm.delete(media); onBack() }) { Text("حذف من التطبيق") }
+                }
+            },
             dismissButton = { TextButton(onClick = { del = false }) { Text("إلغاء") } }
         )
     }

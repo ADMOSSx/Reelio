@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B100E"/><stop offset="1" stop-color="#14201A"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5BE39B"/><stop offset="1" stop-color="#2DB872"/></linearGradient>
+    <linearGradient id="p1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#1E1B4B"/></linearGradient>
+    <linearGradient id="p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B"/><stop offset="1" stop-color="#7C2D12"/></linearGradient>
+    <linearGradient id="p3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EC4899"/><stop offset="1" stop-color="#4C0519"/></linearGradient>
+    <linearGradient id="p4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10B981"/><stop offset="1" stop-color="#064E3B"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.85"/></linearGradient>
+    <linearGradient id="fadeBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F1412" stop-opacity="0"/><stop offset="1" stop-color="#0F1412"/></linearGradient>
+  </defs>
+  <rect width="1280" height="760" fill="url(#bg)"/>
+
+  <!-- ============ Phone 1: Home ============ -->
+  <g transform="translate(70,40)">
+    <rect width="300" height="620" rx="38" fill="#0F1412" stroke="#2A332E" stroke-width="3"/>
+    <text x="22" y="52" font-size="24" font-weight="800" fill="#5BE39B">Reelio</text>
+    <rect x="18" y="70" width="264" height="270" rx="24" fill="url(#p1)"/>
+    <rect x="18" y="70" width="264" height="270" rx="24" fill="url(#fade)"/>
+    <text x="150" y="268" font-size="13" font-weight="700" fill="#5BE39B" text-anchor="middle">★ 8.4</text>
+    <text x="150" y="292" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Movie Title</text>
+    <rect x="95" y="304" width="110" height="26" rx="13" fill="url(#g)"/>
+    <text x="150" y="322" font-size="12" font-weight="700" fill="#000" text-anchor="middle">Watch now</text>
+    <circle cx="138" cy="356" r="3" fill="#2A332E"/><rect x="146" y="353" width="14" height="6" rx="3" fill="#5BE39B"/><circle cx="168" cy="356" r="3" fill="#2A332E"/>
+    <g font-size="11">
+      <rect x="18" y="372" width="48" height="24" rx="12" fill="url(#g)"/><text x="42" y="388" fill="#000" text-anchor="middle" font-weight="700">All</text>
+      <rect x="72" y="372" width="62" height="24" rx="12" fill="#252C28"/><text x="103" y="388" fill="#fff" text-anchor="middle">Drama</text>
+      <rect x="140" y="372" width="62" height="24" rx="12" fill="#252C28"/><text x="171" y="388" fill="#fff" text-anchor="middle">Crime</text>
+      <rect x="208" y="372" width="62" height="24" rx="12" fill="#252C28"/><text x="239" y="388" fill="#fff" text-anchor="middle">Sci-Fi</text>
+    </g>
+    <text x="20" y="428" font-size="14" font-weight="700" fill="#fff">Continue watching</text>
+    <rect x="18" y="440" width="80" height="120" rx="12" fill="url(#p2)"/><rect x="18" y="556" width="48" height="4" fill="#5BE39B"/>
+    <rect x="108" y="440" width="80" height="120" rx="12" fill="url(#p3)"/><rect x="108" y="556" width="30" height="4" fill="#5BE39B"/>
+    <rect x="198" y="440" width="80" height="120" rx="12" fill="url(#p4)"/><rect x="198" y="556" width="62" height="4" fill="#5BE39B"/>
+    <clipPath id="c1"><rect width="300" height="620" rx="38"/></clipPath>
+    <rect y="572" width="300" height="48" fill="#1A201D" clip-path="url(#c1)"/>
+    <circle cx="52" cy="598" r="14" fill="url(#g)"/><circle cx="125" cy="598" r="9" fill="#9AA5A0" fill-opacity="0.6"/><circle cx="200" cy="598" r="9" fill="#9AA5A0" fill-opacity="0.6"/><circle cx="262" cy="598" r="9" fill="#9AA5A0" fill-opacity="0.6"/>
+  </g>
+  <text x="220" y="705" font-size="20" font-weight="600" fill="#E5E7EB" text-anchor="middle">Home</text>
+
+  <!-- ============ Phone 2: Details ============ -->
+  <g transform="translate(410,40)">
+    <rect width="300" height="620" rx="38" fill="#0F1412" stroke="#2A332E" stroke-width="3"/>
+    <clipPath id="c2"><rect x="3" y="3" width="294" height="250" rx="36"/></clipPath>
+    <g clip-path="url(#c2)"><rect x="3" y="3" width="294" height="250" fill="url(#p2)"/><rect x="3" y="100" width="294" height="153" fill="url(#fadeBg)"/></g>
+    <circle cx="34" cy="38" r="15" fill="#000" fill-opacity="0.45"/><path d="M38,31 L30,38 L38,45" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="150" y="222" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Series Title</text>
+    <text x="150" y="243" font-size="12" fill="#9AA5A0" text-anchor="middle">3 seasons • 24 episodes</text>
+    <g fill="#9AA5A0" fill-opacity="0.8"><circle cx="62" cy="285" r="11"/><circle cx="125" cy="285" r="11"/><circle cx="188" cy="285" r="11"/><circle cx="251" cy="285" r="11"/></g>
+    <circle cx="62" cy="285" r="11" fill="#5BE39B"/>
+    <g font-size="10" fill="#9AA5A0" text-anchor="middle"><text x="62" y="311">Favorite</text><text x="125" y="311">Edit</text><text x="188" y="311">Poster</text><text x="251" y="311">Refresh</text></g>
+    <rect x="18" y="328" width="264" height="42" rx="21" fill="url(#g)"/>
+    <path d="M118,339 L118,359 L136,349 Z" fill="#000"/>
+    <text x="196" y="355" font-size="15" font-weight="800" fill="#000" text-anchor="middle">Play</text>
+    <g font-size="13" font-weight="600"><text x="22" y="404" fill="#fff">About</text><text x="92" y="404" fill="#9AA5A0">Episodes</text><text x="176" y="404" fill="#9AA5A0">Notes</text></g>
+    <rect x="22" y="412" width="34" height="2" fill="#5BE39B"/>
+    <g>
+      <rect x="18" y="430" width="264" height="44" rx="14" fill="#252C28"/><text x="34" y="457" font-size="13" font-weight="700" fill="#fff">Season 1</text><text x="250" y="457" font-size="11" fill="#9AA5A0" text-anchor="end">8 episodes</text>
+      <text x="30" y="500" font-size="13" font-weight="700" fill="#5BE39B">1</text><text x="58" y="500" font-size="13" fill="#fff">Pilot</text><path d="M258,494 l5,5 l10,-11" fill="none" stroke="#5BE39B" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="30" y="530" font-size="13" font-weight="700" fill="#5BE39B">2</text><text x="58" y="530" font-size="13" fill="#fff">Cat's in the Bag</text><text x="272" y="530" font-size="11" fill="#9AA5A0" text-anchor="end">42%</text>
+      <text x="30" y="560" font-size="13" font-weight="700" fill="#5BE39B">3</text><text x="58" y="560" font-size="13" fill="#fff">And the Bag's in the River</text>
+      <rect x="18" y="578" width="264" height="30" rx="14" fill="#252C28"/><text x="34" y="598" font-size="13" font-weight="700" fill="#fff">Season 2</text>
+    </g>
+  </g>
+  <text x="560" y="705" font-size="20" font-weight="600" fill="#E5E7EB" text-anchor="middle">Details</text>
+
+  <!-- ============ Landscape: Player ============ -->
+  <g transform="translate(750,150)">
+    <rect width="470" height="260" rx="30" fill="#000" stroke="#2A332E" stroke-width="3"/>
+    <clipPath id="c3"><rect x="3" y="3" width="464" height="254" rx="27"/></clipPath>
+    <g clip-path="url(#c3)">
+      <rect x="3" y="3" width="464" height="254" fill="url(#p1)"/>
+      <rect x="3" y="3" width="464" height="60" fill="#000" fill-opacity="0.35"/>
+      <rect x="3" y="150" width="464" height="107" fill="url(#fade)"/>
+    </g>
+    <path d="M30,26 L22,34 L30,42" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="48" y="40" font-size="14" font-weight="600" fill="#fff">S01E03 - Episode Title</text>
+    <rect x="418" y="68" width="30" height="120" rx="15" fill="#808080" fill-opacity="0.6"/>
+    <rect x="431" y="92" width="4" height="82" rx="2" fill="#fff" fill-opacity="0.35"/><rect x="431" y="118" width="4" height="56" rx="2" fill="#fff"/>
+    <text x="24" y="206" font-size="11" font-weight="600" fill="#fff">38:56</text>
+    <text x="446" y="206" font-size="11" font-weight="600" fill="#fff" text-anchor="end">1:56:30</text>
+    <rect x="66" y="203" width="366" height="3" rx="1.5" fill="#fff" fill-opacity="0.3"/><rect x="66" y="203" width="122" height="3" rx="1.5" fill="#fff"/><circle cx="188" cy="204.5" r="7" fill="#fff"/>
+    <g fill="#fff" fill-opacity="0.92">
+      <circle cx="165" cy="236" r="12"/><circle cx="198" cy="236" r="12"/><circle cx="235" cy="236" r="19"/><circle cx="272" cy="236" r="12"/><circle cx="305" cy="236" r="12"/>
+    </g>
+    <path d="M228,226 L228,246 L246,236 Z" fill="#000"/>
+  </g>
+  <text x="985" y="458" font-size="20" font-weight="600" fill="#E5E7EB" text-anchor="middle">Player</text>
+  <g font-size="15" fill="#9AA5A0" text-anchor="middle">
+    <text x="985" y="520">Double-tap to skip 10s • audio, subtitles and speed</text>
+    <text x="985" y="548">Vertical volume slider • remembers where you stopped</text>
+    <text x="985" y="620" font-size="12" fill="#6B7570">Design preview illustrations, not real screenshots</text>
+  </g>
+</svg>

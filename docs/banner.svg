@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B100E"/><stop offset="1" stop-color="#16251D"/>
+    </linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BE39B"/><stop offset="1" stop-color="#2DB872"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.18" cy="0.5" r="0.55">
+      <stop offset="0" stop-color="#2DB872" stop-opacity="0.35"/><stop offset="1" stop-color="#2DB872" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#1E1B4B"/></linearGradient>
+    <linearGradient id="p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B"/><stop offset="1" stop-color="#7C2D12"/></linearGradient>
+    <linearGradient id="p3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EC4899"/><stop offset="1" stop-color="#4C0519"/></linearGradient>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#glow)"/>
+
+  <g transform="translate(150,200)">
+    <circle r="88" fill="none" stroke="#5BE39B" stroke-opacity="0.45" stroke-width="8"/>
+    <circle r="66" fill="none" stroke="#5BE39B" stroke-opacity="0.15" stroke-width="2"/>
+    <path d="M-26,-48 L-26,48 L56,0 Z" fill="url(#g)" stroke="url(#g)" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+
+  <text x="290" y="218" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="118" font-weight="800" fill="url(#g)">Reelio</text>
+  <text x="296" y="274" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#9AA5A0">Your movies. Your series. Smooth.</text>
+  <text x="296" y="318" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#5BE39B" fill-opacity="0.8">Local video player and library for Android</text>
+
+  <g transform="translate(880,60)">
+    <g transform="rotate(-9 60 130)"><rect x="0" y="0" width="150" height="225" rx="18" fill="url(#p1)"/>
+      <path d="M58,95 L58,130 L88,112 Z" fill="#fff" fill-opacity="0.85"/></g>
+    <g transform="rotate(4 200 130)"><rect x="130" y="25" width="150" height="225" rx="18" fill="url(#p2)"/>
+      <path d="M188,120 L188,155 L218,137 Z" fill="#fff" fill-opacity="0.85"/></g>
+    <g transform="rotate(14 300 150)"><rect x="250" y="55" width="150" height="225" rx="18" fill="url(#p3)"/>
+      <path d="M308,150 L308,185 L338,167 Z" fill="#fff" fill-opacity="0.85"/></g>
+  </g>
+</svg>

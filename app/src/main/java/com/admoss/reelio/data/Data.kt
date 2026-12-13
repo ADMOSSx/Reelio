@@ -52,6 +52,9 @@ interface MediaDao {
     @Query("SELECT * FROM media ORDER BY addedAt DESC")
     fun allMedia(): Flow<List<Media>>
 
+    @Query("SELECT * FROM media")
+    suspend fun allOnce(): List<Media>
+
     @Query("SELECT * FROM media WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT 10")
     fun recent(): Flow<List<Media>>
 

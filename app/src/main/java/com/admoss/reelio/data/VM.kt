@@ -12,6 +12,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -37,6 +38,118 @@ class VM(app: Application) : AndroidViewModel(app) {
         dao.allMedia().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val recent: StateFlow<List<Media>> =
         dao.recent().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // ================= مكتبة Reelio المنظمة (فولدرات حقيقية على الذاكرة) =================
+    private val prefs = ctx.getSharedPreferences("reelio", Context.MODE_PRIVATE)
+    private val _library = MutableStateFlow(prefs.getString("library", null))
+    val library: StateFlow<String?> = _library
+
+    fun libRoot(): File? = _library.value?.let { File(it) }?.takeIf { it.isDirectory }
+    fun unsafeReason(src: File): String? {
+        val r = libRoot() ?: return "لسه مفيش مكتبة"
+        return Lib.unsafeReason(src, r, Storage.roots(ctx).map { it.second })
+    }
+
+    suspend fun createLibrary(parent: File, name: String): Boolean = withContext(Dispatchers.IO) {
+        val r = Lib.create(parent, name) ?: return@withContext false
+        prefs.edit().putString("library", r.absolutePath).apply()
+        _library.value = r.absolutePath
+        true
+    }
+
+    /** ينقل الفيلم لـ Movies/اسم الفيلم/ ومعاه الترجمة ويعمل له بوستر من لقطة */
+    suspend fun addMovieFile(src: File, title: String): Long? = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext null
+        val dir = Lib.uniqueDir(File(root, Lib.MOVIES), Lib.safe(title))
+        if (!dir.mkdirs()) return@withContext null
+        val dst = File(dir, src.name)
+        if (!Lib.move(src, dst)) { dir.delete(); return@withContext null }
+        Lib.moveSubsFor(src, dir)
+        val subs = dir.listFiles()?.filter { Importer.isSubName(it.name) } ?: emptyList()
+        val ep = Importer.fileEpisode(ctx, dst, 1, 1, subs)
+        val id = dao.insert(Media(title = title, isSeries = false, folderUri = Uri.fromFile(dir).toString()))
+        dao.insertEpisodes(listOf(ep.copy(mediaId = id)))
+        Importer.saveFrame(ctx, Uri.fromFile(dst), File(dir, "poster.jpg"))?.let { dao.setPoster(id, it) }
+        id
+    }
+
+    /** ينقل محتوى فولدر المسلسل لـ Series/اسم المسلسل/ ويرتب الحلقات السايبة في Season N */
+    suspend fun addSeriesDir(src: File, title: String): Long? = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext null
+        val seriesRoot = File(root, Lib.SERIES)
+        val inPlace = src.parentFile?.canonicalFile == seriesRoot.canonicalFile
+        val dest = if (inPlace) src else Lib.uniqueDir(seriesRoot, Lib.safe(title))
+        if (!inPlace) {
+            if (!dest.mkdirs()) return@withContext null
+            src.listFiles()?.forEach { c ->
+                if (!c.name.startsWith(".")) Lib.move(c, File(dest, c.name))
+            }
+            if (src.listFiles().isNullOrEmpty()) src.delete()
+        }
+        Lib.normalizeSeasons(dest)
+        val eps = Importer.scanSeriesFiles(ctx, dest)
+        val id = dao.insert(Media(title = title, isSeries = true, folderUri = Uri.fromFile(dest).toString()))
+        dao.insertEpisodes(eps.map { it.copy(mediaId = id) })
+        eps.firstOrNull()?.let { first ->
+            Importer.saveFrame(ctx, Uri.parse(first.uri), File(dest, "poster.jpg"))?.let { dao.setPoster(id, it) }
+        }
+        id
+    }
+
+    /** مسلسل جديد فاضي: Series/الاسم/Season 1..N */
+    suspend fun createSeries(title: String, seasons: Int): Long? = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext null
+        val dir = Lib.uniqueDir(File(root, Lib.SERIES), Lib.safe(title))
+        if (!dir.mkdirs()) return@withContext null
+        repeat(seasons.coerceIn(1, 40)) { File(dir, "Season ${it + 1}").mkdirs() }
+        dao.insert(Media(title = title, isSeries = true, folderUri = Uri.fromFile(dir).toString()))
+    }
+
+    /** ينقل حلقات لموسم معين في مسلسل من مكتبة Reelio ويحدّث القائمة */
+    suspend fun addEpisodes(m: Media, files: List<File>, season: Int): Int = withContext(Dispatchers.IO) {
+        val base = m.folderUri?.takeIf { it.startsWith("file:") }?.let { File(Uri.parse(it).path ?: "") }
+        if (base == null || !base.isDirectory) return@withContext -1
+        val sd = File(base, "Season $season")
+        sd.mkdirs()
+        var n = 0
+        for (f in files) {
+            if (Lib.move(f, Lib.uniqueFile(sd, f.name))) {
+                Lib.moveSubsFor(f, sd)
+                n++
+            }
+        }
+        rescan(m)
+        n
+    }
+
+    /** يمسح فولدر Reelio ويضيف أي فيلم أو مسلسل مش موجود في التطبيق (مفيد بعد مسح التطبيق) */
+    suspend fun scanLibrary(): Int = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext -1
+        val existing = dao.allOnce().mapNotNull { it.folderUri }.toSet()
+        var added = 0
+        File(root, Lib.MOVIES).listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.forEach { d ->
+            val uri = Uri.fromFile(d).toString()
+            if (uri in existing) return@forEach
+            val kids = d.listFiles()?.toList() ?: emptyList()
+            val video = kids.filter { Importer.isVideoName(it.name) }.minByOrNull { it.name } ?: return@forEach
+            val ep = Importer.fileEpisode(ctx, video, 1, 1, kids.filter { Importer.isSubName(it.name) })
+            val poster = Importer.findPoster(d) ?: Importer.saveFrame(ctx, Uri.fromFile(video), File(d, "poster.jpg"))
+            val id = dao.insert(Media(title = d.name, isSeries = false, folderUri = uri, poster = poster))
+            dao.insertEpisodes(listOf(ep.copy(mediaId = id)))
+            added++
+        }
+        File(root, Lib.SERIES).listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.forEach { d ->
+            val uri = Uri.fromFile(d).toString()
+            if (uri in existing) return@forEach
+            val eps = Importer.scanSeriesFiles(ctx, d)
+            val poster = Importer.findPoster(d)
+                ?: eps.firstOrNull()?.let { Importer.saveFrame(ctx, Uri.parse(it.uri), File(d, "poster.jpg")) }
+            val id = dao.insert(Media(title = d.name, isSeries = true, folderUri = uri, poster = poster))
+            dao.insertEpisodes(eps.map { it.copy(mediaId = id) })
+            added++
+        }
+        added
+    }
 
     fun media(id: Long) = dao.media(id)
     fun episodes(id: Long) = dao.episodes(id)
@@ -70,18 +183,31 @@ class VM(app: Application) : AndroidViewModel(app) {
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return@withContext false
         val bmp = Importer.downscale(decoded)
-        val old = dao.mediaOnce(id)?.poster
-        val f = posterFile(id)
+        val cur = dao.mediaOnce(id)
+        val old = cur?.poster
+        val folder = cur?.folderUri?.takeIf { it.startsWith("file:") }?.let { File(Uri.parse(it).path ?: "") }?.takeIf { it.isDirectory }
+        val f = if (folder != null) {
+            folder.listFiles()?.filter { it.name.startsWith("poster") }?.forEach { it.delete() }
+            File(folder, "poster_${System.currentTimeMillis()}.jpg")
+        } else posterFile(id)
         FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         dao.setPoster(id, f.absolutePath)
-        if (old != null) File(old).delete()
+        if (old != null && old != f.absolutePath) File(old).delete()
         true
     }
 
     fun toggleFav(m: Media) = viewModelScope.launch { dao.update(m.copy(favorite = !m.favorite)) }
     fun update(m: Media) = viewModelScope.launch { dao.update(m) }
-    fun delete(m: Media) = viewModelScope.launch {
-        withContext(Dispatchers.IO) { m.poster?.let { File(it).delete() } }
+    fun delete(m: Media, files: Boolean = false) = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            if (files) {
+                val dir = m.folderUri?.takeIf { it.startsWith("file:") }?.let { File(Uri.parse(it).path ?: "") }
+                val root = libRoot()
+                if (dir != null && root != null && dir.canonicalPath.startsWith(root.canonicalPath + "/")) dir.deleteRecursively()
+            } else {
+                m.poster?.let { if (it.startsWith(ctx.filesDir.absolutePath)) File(it).delete() }
+            }
+        }
         dao.delete(m)
     }
 
@@ -96,7 +222,8 @@ class VM(app: Application) : AndroidViewModel(app) {
         val tree = m.folderUri ?: return@withContext null
         val old = dao.episodesOnce(m.id)
         val oldByUri = old.associateBy { it.uri }
-        val fresh = Importer.scanSeries(ctx, Uri.parse(tree), oldByUri)
+        val fresh = if (tree.startsWith("file:")) Importer.scanSeriesFiles(ctx, File(Uri.parse(tree).path ?: ""), oldByUri)
+        else Importer.scanSeries(ctx, Uri.parse(tree), oldByUri)
         if (fresh.isEmpty()) return@withContext null
         val freshUris = fresh.map { it.uri }.toSet()
         val added = fresh.filter { it.uri !in oldByUri }
@@ -153,7 +280,7 @@ object Importer {
         return Bitmap.createScaledBitmap(b, (b.width * s).roundToInt().coerceAtLeast(1), (b.height * s).roundToInt().coerceAtLeast(1), true)
     }
 
-    private fun meta(ctx: Context, uri: Uri): Pair<Long, Int> {
+    fun meta(ctx: Context, uri: Uri): Pair<Long, Int> {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(ctx, uri)
@@ -297,6 +424,73 @@ object Importer {
                             uri = d.c.uri.toString(), durationMs = dur, sizeBytes = d.c.size, height = h,
                             subUri = subUri, subMime = subMime
                         )
+                    }
+                }
+            }.awaitAll().sortedWith(compareBy({ it.season }, { it.number }))
+        }
+
+    // ---------------- مسارات حقيقية (مكتبة Reelio) ----------------
+    fun isVideoName(n: String) = ext(n) in exts
+    fun isSubName(n: String) = ext(n) in subExts
+
+    fun seasonOfName(name: String, fallback: Int): Int =
+        sxe.find(name)?.groupValues?.get(1)?.toIntOrNull()
+            ?: nxn.find(name)?.groupValues?.get(1)?.toIntOrNull() ?: fallback
+
+    fun findPoster(dir: File): String? =
+        dir.listFiles()?.firstOrNull { it.name.startsWith("poster") && ext(it.name) in setOf("jpg", "jpeg", "png", "webp") }?.absolutePath
+
+    fun fileEpisode(ctx: Context, f: File, season: Int, number: Int, subs: List<File>, withMeta: Boolean = true): Episode {
+        val uri = Uri.fromFile(f)
+        val (d, h) = if (withMeta) meta(ctx, uri) else (0L to 0)
+        val base = f.nameWithoutExtension
+        val sub = subs.firstOrNull { it.nameWithoutExtension.equals(base, true) }
+            ?: subs.firstOrNull { it.name.startsWith(base, true) }
+        val imp = sub?.let { importSubtitle(ctx, Uri.fromFile(it), it.name) }
+        return Episode(
+            mediaId = 0, season = season, number = number, name = clean(f.name), uri = uri.toString(),
+            durationMs = d, sizeBytes = f.length(), height = h, subUri = imp?.first, subMime = imp?.second
+        )
+    }
+
+    private class FDraft(val f: File, val season: Int, val number: Int, val subs: List<File>)
+
+    suspend fun scanSeriesFiles(ctx: Context, root: File, known: Map<String, Episode> = emptyMap()): List<Episode> =
+        coroutineScope {
+            val drafts = ArrayList<FDraft>()
+            fun visible(d: File) = (d.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".") }
+
+            fun collect(files: List<File>, season: Int, siblings: List<File>) {
+                val subs = siblings.filter { it.isFile && isSubName(it.name) }
+                files.sortedBy { it.name }.forEachIndexed { i, f ->
+                    var s = season
+                    var e = i + 1
+                    val m1 = sxe.find(f.name)
+                    val m2 = nxn.find(f.name)
+                    val m3 = epOnly.find(f.name)
+                    when {
+                        m1 != null -> { s = m1.groupValues[1].toInt(); e = m1.groupValues[2].toInt() }
+                        m2 != null -> { s = m2.groupValues[1].toInt(); e = m2.groupValues[2].toInt() }
+                        m3 != null -> { e = m3.groupValues[1].toInt() }
+                    }
+                    drafts.add(FDraft(f, s, e, subs))
+                }
+            }
+
+            val children = visible(root)
+            collect(children.filter { it.isFile && isVideoName(it.name) }, 1, children)
+            children.filter { it.isDirectory }.sortedBy { it.name }.forEachIndexed { i, dir ->
+                val ch = visible(dir)
+                val sn = seasonName.find(dir.name)?.groupValues?.get(1)?.toIntOrNull() ?: (i + 1)
+                collect(ch.filter { it.isFile && isVideoName(it.name) }, sn, ch)
+            }
+
+            val sem = Semaphore(4)
+            drafts.map { d ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        val ko = known[Uri.fromFile(d.f).toString()]
+                        fileEpisode(ctx, d.f, d.season, d.number, if (ko == null || ko.subUri == null) d.subs else emptyList(), ko == null)
                     }
                 }
             }.awaitAll().sortedWith(compareBy({ it.season }, { it.number }))
