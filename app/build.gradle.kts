@@ -13,8 +13,8 @@ android {
         applicationId = "com.admoss.reelio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 8
+        versionName = "1.0.0"
     }
 
     // مفتاح توقيع ثابت: كل نسخة جديدة تتثبت فوق القديمة من غير ما تمسح التطبيق.
@@ -62,5 +62,11 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // QR: توليد ومسح أوفلاين بالكامل (من غير Google Play Services)
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

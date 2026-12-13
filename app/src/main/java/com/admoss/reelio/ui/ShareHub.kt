@@ -109,7 +109,7 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigAction("إرسال", "اختار أفلام ومسلسلات", Icons.Default.CloudUpload, sendBrush, Color.Black, Modifier.weight(1f), onSend)
-                BigAction("استقبال", "اكتب العنوان والكود", Icons.Default.CloudDownload, recvBrush, Color.White, Modifier.weight(1f), onReceive)
+                BigAction("استقبال", "امسح الـ QR", Icons.Default.CloudDownload, recvBrush, Color.White, Modifier.weight(1f), onReceive)
             }
         }
         item {
@@ -126,9 +126,9 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
             ) {
                 Text("إزاي بتشتغل؟", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 listOf(
-                    "وصّل التليفونين بنفس الواي فاي (أو هوت سبوت من واحد فيهم).",
-                    "على الأول اضغط «إرسال» واختار اللي عايزه، هيظهر عنوان وكود.",
-                    "على التاني اضغط «استقبال» واكتب العنوان والكود، والباقي تلقائي."
+                    "على التليفون الأول اضغط «إرسال» واختار اللي عايزه، هيظهر QR.",
+                    "على التاني اضغط «استقبال» ثم «مسح QR» ووجّه الكاميرا عليه.",
+                    "التليفونين بيتوصلوا ببعض تلقائي بهوت سبوت مؤقت، من غير نت ولا راوتر."
                 ).forEachIndexed { i, t ->
                     Row(verticalAlignment = Alignment.Top) {
                         Box(Modifier.size(24.dp).background(Green1, CircleShape), contentAlignment = Alignment.Center) {
@@ -138,7 +138,7 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                         Text(t, fontSize = 13.sp, color = Color(0xFFD1D8D4))
                     }
                 }
-                Text("لو بطيء: الواي فاي 5 GHz أسرع بكتير من 2.4 GHz.", color = TextDim, fontSize = 11.sp)
+                Text("كل حاجة بتشتغل أوفلاين: الـ QR بيتعمل ويتقري جوه التطبيق.", color = TextDim, fontSize = 11.sp)
             }
         }
         item { SectionTitle("آخر عمليات المشاركة") }

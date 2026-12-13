@@ -2,6 +2,7 @@ package com.admoss.reelio.share
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -423,7 +424,8 @@ class ReceiveSession(
     private val libRoot: File,
     private val host: String,
     private val port: Int,
-    private val code: String
+    private val code: String,
+    private val network: Network? = null
 ) {
     @Volatile private var sock: Socket? = null
     @Volatile private var closed = false
@@ -441,7 +443,7 @@ class ReceiveSession(
     @Suppress("DEPRECATION")
     private fun connect(): Socket {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val wifi = try {
+        val wifi = network ?: try {
             cm?.allNetworks?.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         } catch (e: Exception) {
             null

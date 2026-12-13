@@ -26,12 +26,30 @@ import com.admoss.reelio.data.Episode
 import com.admoss.reelio.data.HistoryEntry
 import com.admoss.reelio.data.Media
 import com.admoss.reelio.data.VM
+import com.admoss.reelio.share.HotspotInfo
+import com.admoss.reelio.share.Joined
+import com.admoss.reelio.share.LocalHotspot
 import com.admoss.reelio.share.Net
+import com.admoss.reelio.share.Perms
+import com.admoss.reelio.share.SharePayload
+import com.admoss.reelio.share.ShareException
+import com.admoss.reelio.share.WifiJoin
 import com.admoss.reelio.share.ReceiveSession
 import com.admoss.reelio.share.SendSession
 import com.admoss.reelio.share.ShareBundle
 import com.admoss.reelio.share.ShareProgress
+import android.net.Network
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -135,17 +153,27 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
     }
 }
 
-/** شاشة الإرسال: العنوان والكود وشريط التقدم */
+private enum class SendMode { HOTSPOT, LAN }
+
+/** شاشة الإرسال: QR (أوفلاين) + هوت سبوت مباشر أو نفس الشبكة */
 @Composable
 fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val code = remember { Net.newCode() }
     val session = remember { SendSession(bundle, code) }
+    val hotspot = remember { LocalHotspot(ctx) }
     var port by remember { mutableIntStateOf(0) }
     var prog by remember { mutableStateOf(ShareProgress("بيجهز...", needPeer = true)) }
-    val addrs = remember { Net.localAddresses() }
+    var mode by remember { mutableStateOf(if (Build.VERSION.SDK_INT >= 26) SendMode.HOTSPOT else SendMode.LAN) }
+    var payload by remember { mutableStateOf<SharePayload?>(null) }
+    var info by remember { mutableStateOf<HotspotInfo?>(null) }
+    var setupMsg by remember { mutableStateOf<String?>(null) }
+    var permTick by remember { mutableIntStateOf(0) }
+    var asked by remember { mutableStateOf(false) }
+    var showManual by remember { mutableStateOf(false) }
     val wifi = remember { Net.wifiInfo(ctx) }
     KeepAwake()
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permTick++ }
 
     LaunchedEffect(Unit) {
         try {
@@ -159,24 +187,90 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     LaunchedEffect(prog.finished) {
         if (prog.finished) vm.addHistory(HistoryEntry(true, bundle.title, bundle.totalBytes, System.currentTimeMillis()))
     }
-    DisposableEffect(Unit) { onDispose { session.close() } }
+    LaunchedEffect(mode, port, permTick) {
+        if (port == 0) return@LaunchedEffect
+        payload = null
+        info = null
+        setupMsg = null
+        if (mode == SendMode.LAN) {
+            hotspot.stop()
+            val ip = Net.localAddresses().firstOrNull()
+            if (ip == null) setupMsg = "مفيش شبكة واي فاي. وصّل بشبكة أو اختار «هوت سبوت مباشر»."
+            else payload = SharePayload(null, null, false, ip, port, code)
+            return@LaunchedEffect
+        }
+        if (!Perms.wifiGranted(ctx)) {
+            setupMsg = "محتاج صلاحية الأجهزة القريبة / الموقع عشان أشغّل الهوت سبوت."
+            if (!asked) {
+                asked = true
+                permLauncher.launch(Perms.wifiPermissions())
+            }
+            return@LaunchedEffect
+        }
+        if (!Perms.locationOk(ctx)) {
+            setupMsg = "فعّل خدمة الموقع (Location) من إعدادات التليفون وارجع."
+            return@LaunchedEffect
+        }
+        setupMsg = "بيشغّل هوت سبوت Reelio..."
+        try {
+            val before = Net.localAddresses().toSet()
+            val hs = withTimeoutOrNull(20000) { hotspot.start() } ?: throw ShareException("الهوت سبوت اتأخر. جرب تاني.")
+            var ip: String? = null
+            repeat(10) {
+                if (ip == null) {
+                    delay(300)
+                    ip = (Net.localAddresses().toSet() - before).firstOrNull()
+                }
+            }
+            info = hs
+            payload = SharePayload(hs.ssid, hs.pass, hs.wpa3, ip, port, code)
+            setupMsg = null
+        } catch (e: ShareException) {
+            setupMsg = e.message
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            setupMsg = "معرفتش أشغّل الهوت سبوت: ${e.message}"
+        }
+    }
+    DisposableEffect(Unit) { onDispose { session.close(); hotspot.stop() } }
 
     AlertDialog(
         onDismissRequest = {},
         title = { Text("مشاركة: ${bundle.title}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (prog.needPeer && port > 0) {
-                    Text("على التليفون التاني: «المشاركة» ثم «استقبال» واكتب:", fontSize = 13.sp)
-                    if (addrs.isEmpty()) Text("مفيش شبكة. وصّل التليفونين بنفس الواي فاي أو شغّل هوت سبوت.", color = TextDim)
-                    addrs.forEach { Text("$it:$port", fontFamily = FontFamily.Monospace, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Green1) }
-                    Text("الكود:", fontSize = 13.sp)
-                    Text(code.chunked(5).joinToString("  "), fontFamily = FontFamily.Monospace, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("لازم التليفونين على نفس الشبكة (واي فاي، أو هوت سبوت من واحد فيهم).", color = TextDim, fontSize = 11.sp)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (prog.needPeer) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (Build.VERSION.SDK_INT >= 26) Chip("هوت سبوت مباشر", mode == SendMode.HOTSPOT) { mode = SendMode.HOTSPOT }
+                        Chip("نفس الشبكة", mode == SendMode.LAN) { mode = SendMode.LAN }
+                    }
+                    val p = payload
+                    if (p != null) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCode(p.encode()) }
+                        Text("على التليفون التاني: «المشاركة» ← «استقبال» ← «مسح QR»", fontSize = 13.sp)
+                        Text(
+                            if (mode == SendMode.HOTSPOT) "من غير نت ولا راوتر: التليفون التاني هيتوصل بالهوت سبوت تلقائي (وافق على رسالة النظام لو ظهرت)."
+                            else "التليفونين لازم على نفس شبكة الواي فاي.",
+                            color = TextDim, fontSize = 11.sp
+                        )
+                        TextButton(onClick = { showManual = !showManual }) { Text(if (showManual) "إخفاء البيانات اليدوية" else "بيانات يدوية") }
+                        if (showManual) {
+                            info?.let {
+                                Text("الشبكة: ${it.ssid}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                Text("الباسورد: ${it.pass}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                            }
+                            p.ip?.let { Text("$it:$port", fontFamily = FontFamily.Monospace, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Green1) }
+                            Text("الكود: " + code.chunked(5).joinToString("  "), fontFamily = FontFamily.Monospace, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        setupMsg?.let { Text(it, color = TextDim) }
+                        if (setupMsg != null && (setupMsg!!.startsWith("بيشغّل") )) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green1)
+                    }
                 }
                 ProgressBlock(prog)
                 Text("${bundle.fileCount} ملف • ${fmtSize(bundle.totalBytes)}", color = TextDim, fontSize = 12.sp)
-                wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
+                if (mode == SendMode.LAN) wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
             }
         },
         confirmButton = {
@@ -185,78 +279,127 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     )
 }
 
-/** استقبال من تليفون تاني: عنوان + كود */
+/** استقبال: مسح QR (أوفلاين) أو إدخال العنوان والكود يدوي */
 @Composable
 fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var addr by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var manual by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var prog by remember { mutableStateOf<ShareProgress?>(null) }
-    val ref = remember { arrayOfNulls<ReceiveSession>(1) }
+    val sessionRef = remember { arrayOfNulls<ReceiveSession>(1) }
+    val joinedRef = remember { arrayOfNulls<Joined>(1) }
+    val jobRef = remember { arrayOfNulls<Job>(1) }
     val wifi = remember { Net.wifiInfo(ctx) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     KeepAwake(running)
-    DisposableEffect(Unit) { onDispose { ref[0]?.close() } }
+
+    fun cleanup() {
+        jobRef[0]?.cancel()
+        sessionRef[0]?.close()
+        try { joinedRef[0]?.cleanup?.invoke() } catch (e: Exception) { }
+        joinedRef[0] = null
+    }
+    DisposableEffect(Unit) { onDispose { cleanup() } }
+
+    fun begin(p: SharePayload) {
+        val root = vm.libRoot()
+        if (root == null) {
+            Toast.makeText(ctx, "اعمل مكتبة Reelio الأول", Toast.LENGTH_LONG).show()
+            return
+        }
+        running = true
+        prog = ShareProgress("بيجهز الاتصال...")
+        jobRef[0] = scope.launch {
+            try {
+                var host = p.ip
+                var net: Network? = null
+                if (p.ssid != null) {
+                    prog = ShareProgress("بيتوصل بشبكة المُرسل... (وافق على رسالة النظام لو ظهرت)")
+                    val j = WifiJoin.join(ctx, p.ssid, p.pass ?: "", p.wpa3)
+                    joinedRef[0] = j
+                    net = j.network
+                    host = j.gateway ?: p.ip
+                }
+                if (host.isNullOrEmpty()) throw ShareException("معرفتش أحدد عنوان المُرسل")
+                val s = ReceiveSession(ctx, root, host, p.port, p.code, net)
+                sessionRef[0] = s
+                val r = s.run { prog = it }
+                if (r != null) {
+                    prog = ShareProgress("بيرتب الملفات في المكتبة...")
+                    val ids = vm.finishReceive(r)
+                    running = false
+                    if (ids.isNotEmpty()) {
+                        vm.addHistory(HistoryEntry(false, r.title, r.bytes, System.currentTimeMillis()))
+                        onDone(ids)
+                    } else {
+                        prog = ShareProgress(error = "وصلت الملفات بس معرفتش أضيفها للمكتبة. جرب «فحص الفولدر» من الإعدادات.")
+                    }
+                } else {
+                    running = false
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ShareException) {
+                running = false
+                prog = ShareProgress(error = e.message)
+            } catch (e: Exception) {
+                running = false
+                prog = ShareProgress(error = "حصلت مشكلة", detail = "${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                try { joinedRef[0]?.cleanup?.invoke() } catch (e: Exception) { }
+                joinedRef[0] = null
+            }
+        }
+    }
+
+    if (scanning) {
+        QrScannerDialog(
+            onResult = { text ->
+                scanning = false
+                val p = SharePayload.parse(text)
+                if (p == null) Toast.makeText(ctx, "الكود ده مش من Reelio", Toast.LENGTH_LONG).show() else begin(p)
+            },
+            onDismiss = { scanning = false }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = { if (!running) onClose() },
         title = { Text("استقبال من تليفون تاني") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!running) {
-                    OutlinedTextField(
-                        addr, { addr = it.trim() }, label = { Text("العنوان (مثلاً 192.168.1.5:40123)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        code, { code = it.uppercase() }, label = { Text("الكود") },
-                        singleLine = true
-                    )
-                    Text("افتح «إرسال» على التليفون التاني واكتب العنوان والكود اللي ظاهرين عنده.", color = TextDim, fontSize = 12.sp)
+                    GreenButton("مسح QR", Modifier.fillMaxWidth(), Icons.Default.QrCodeScanner) {
+                        if (Build.VERSION.SDK_INT >= 23 && !Perms.wifiGranted(ctx)) permLauncher.launch(Perms.wifiPermissions())
+                        scanning = true
+                    }
+                    Text("افتح «إرسال» على التليفون التاني وامسح الـ QR. من غير نت ولا راوتر.", color = TextDim, fontSize = 12.sp)
+                    TextButton(onClick = { manual = !manual }) { Text(if (manual) "إخفاء الإدخال اليدوي" else "إدخال يدوي (عنوان وكود)") }
+                    if (manual) {
+                        OutlinedTextField(addr, { addr = it.trim() }, label = { Text("العنوان (مثلاً 192.168.1.5:40123)") }, singleLine = true)
+                        OutlinedTextField(code, { code = it.uppercase() }, label = { Text("الكود") }, singleLine = true)
+                        GreenButton("استقبال", Modifier.fillMaxWidth()) {
+                            val host = addr.substringBeforeLast(':', "")
+                            val port = addr.substringAfterLast(':', "").toIntOrNull()
+                            when {
+                                host.isEmpty() || port == null -> Toast.makeText(ctx, "اكتب العنوان بالشكل ده 192.168.1.5:40123", Toast.LENGTH_LONG).show()
+                                code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, "الكود 10 حروف وأرقام", Toast.LENGTH_LONG).show()
+                                else -> begin(SharePayload(null, null, false, host, port, code))
+                            }
+                        }
+                    }
                     wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
                 }
                 prog?.let { ProgressBlock(it) }
             }
         },
-        confirmButton = {
-            if (!running) {
-                TextButton(onClick = {
-                    val host = addr.substringBeforeLast(':', "")
-                    val port = addr.substringAfterLast(':', "").toIntOrNull()
-                    val root = vm.libRoot()
-                    when {
-                        root == null -> Toast.makeText(ctx, "اعمل مكتبة Reelio الأول", Toast.LENGTH_LONG).show()
-                        host.isEmpty() || port == null -> Toast.makeText(ctx, "اكتب العنوان بالشكل ده 192.168.1.5:40123", Toast.LENGTH_LONG).show()
-                        code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, "الكود 10 حروف وأرقام", Toast.LENGTH_LONG).show()
-                        else -> {
-                            running = true
-                            prog = ShareProgress("بيتوصل...")
-                            val s = ReceiveSession(ctx, root, host, port, code)
-                            ref[0] = s
-                            scope.launch {
-                                val r = s.run { prog = it }
-                                if (r != null) {
-                                    prog = ShareProgress("بيرتب الملفات في المكتبة...")
-                                    val ids = vm.finishReceive(r)
-                                    running = false
-                                    if (ids.isNotEmpty()) {
-                                        vm.addHistory(HistoryEntry(false, r.title, r.bytes, System.currentTimeMillis()))
-                                        onDone(ids)
-                                    } else {
-                                        prog = ShareProgress(error = "وصلت الملفات بس معرفتش أضيفها للمكتبة. جرب «فحص الفولدر» من الإعدادات.")
-                                    }
-                                } else {
-                                    running = false
-                                }
-                            }
-                        }
-                    }
-                }) { Text("استقبال") }
-            }
-        },
+        confirmButton = {},
         dismissButton = {
-            TextButton(onClick = { ref[0]?.close(); onClose() }) { Text(if (running) "إلغاء" else "إغلاق") }
+            TextButton(onClick = { cleanup(); onClose() }) { Text(if (running) "إلغاء" else "إغلاق") }
         }
     )
 }

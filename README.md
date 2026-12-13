@@ -19,6 +19,10 @@
 
 ---
 
+## Download
+
+Grab the latest APK from the [**Releases**](https://github.com/ADMOSSx/Reelio/releases) page (file `Reelio-vX.Y.Z.apk`). Allow "install unknown apps", then open it.
+
 ## Features
 
 | | |
@@ -79,16 +83,18 @@ My Series/
 
 Files stay where they are. Reelio only keeps a reference to them (plus the posters and subtitles it creates), so deleting something from the library never deletes your video files.
 
-## Sharing between phones
+## Sharing between phones (fully offline)
 
-A dedicated **Share** tab in the bottom bar (like a file-transfer app) with big **Send** and **Receive** cards, a transfer history and quick info.
+A dedicated **Share** tab in the bottom bar with big **Send** and **Receive** cards and a transfer history.
 
-1. **Send:** pick one or more movies or series (or open a title → **Share** to choose specific episodes). The app shows an address like `192.168.43.1:40123` and a 10-character code.
-2. **Receive:** on the other phone tap **Receive** and type the address and the code.
-3. Files are sent unmodified, encrypted (AES-256-GCM, key derived from the code), verified with SHA-256, and placed straight into the receiver's Reelio folder with the same structure, poster and subtitles.
+1. **Send:** pick one or more movies or series (or open a title → **Share** to choose specific episodes). The app starts a temporary **local hotspot** (no internet, no router) and shows a **QR code**.
+2. **Receive:** on the other phone tap **Receive → Scan QR**. The phone joins the hotspot automatically (approve the system prompt once) and the transfer starts.
+3. Files are sent unmodified, encrypted (AES-256-GCM, key derived from the QR's code), verified with SHA-256, and placed straight into the receiver's Reelio folder with the same structure, poster and subtitles.
 4. If the connection drops, the receiver **reconnects automatically** and the transfer resumes where it stopped.
 
-For now both phones must be on the same network: the same Wi-Fi, or a normal hotspot turned on by one of them (5 GHz is much faster than 2.4 GHz). Automatic local hotspot and QR pairing are the next phase. Keep both screens on during a transfer. Only items inside the Reelio folder can be shared.
+The QR code is generated and scanned on the device (ZXing + CameraX), so no internet and no Google Play Services are needed. If the direct hotspot isn't available on a phone, switch to **Same network** (both phones on one Wi-Fi) or type the address and code manually.
+
+Requirements: the sending phone needs Android 8+ for the direct hotspot (location services must be on up to Android 12; Android 13+ uses the *Nearby devices* permission). Keep both screens on during a transfer. Only items inside the Reelio folder can be shared.
 
 ## Build it without Android Studio
 
@@ -142,7 +148,7 @@ app/src/main/java/com/admoss/reelio/
 
 ## Ideas for later
 
-- [ ] Sharing phase 2: automatic hotspot + QR pairing, background service
+- [ ] Sharing: background service so transfers survive switching apps
 - [ ] Picture-in-picture
 - [ ] Brightness and volume swipe gestures
 - [ ] Optional poster and info lookup from TMDB
