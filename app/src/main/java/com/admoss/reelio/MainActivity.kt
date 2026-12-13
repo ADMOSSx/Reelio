@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -76,6 +77,7 @@ private sealed interface Flow {
     data object BrowseMovie : Flow
     data object BrowseSeries : Flow
     data object NewSeries : Flow
+    data object Receive : Flow
     data class NameMovie(val file: File) : Flow
     data class NameSeries(val dir: File, val videos: Int) : Flow
 }
@@ -169,6 +171,7 @@ fun App(vm: VM = viewModel()) {
                     GreenButton("إضافة فيلم", Modifier.fillMaxWidth(), Icons.Default.Movie) { ensure { flow = Flow.BrowseMovie } }
                     GreenButton("إضافة مسلسل (فولدر)", Modifier.fillMaxWidth(), Icons.Default.VideoLibrary) { ensure { flow = Flow.BrowseSeries } }
                     GreenButton("مسلسل جديد فاضي", Modifier.fillMaxWidth(), Icons.Default.CreateNewFolder) { ensure { flow = Flow.NewSeries } }
+                    GreenButton("استقبال من تليفون تاني", Modifier.fillMaxWidth(), Icons.Default.Share) { ensure { flow = Flow.Receive } }
                     library?.let { Text("المكتبة: $it", color = TextDim, fontSize = 11.sp) }
                     Row {
                         TextButton(onClick = { flow = null; pickMovie.launch(arrayOf("video/*")) }) { Text("فيلم من غير نقل") }
@@ -327,6 +330,8 @@ fun App(vm: VM = viewModel()) {
                 dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
             )
         }
+
+        Flow.Receive -> ShareReceiveDialog(vm, onClose = { flow = null }, onDone = { id -> flow = null; nav.navigate("details/$id") })
 
         Flow.NewSeries -> {
             var t by remember { mutableStateOf("") }

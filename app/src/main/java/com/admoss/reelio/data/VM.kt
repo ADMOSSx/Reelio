@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import com.admoss.reelio.share.ReceivedItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -149,6 +150,52 @@ class VM(app: Application) : AndroidViewModel(app) {
             added++
         }
         added
+    }
+
+    /** بعد ما الاستقبال يخلص: ينقل الملفات من فولدر الانتظار لمكانها في المكتبة ويضيفها للقايمة */
+    suspend fun finishReceive(r: ReceivedItem): Long? = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext null
+        val parent = File(root, if (r.series) Lib.SERIES else Lib.MOVIES)
+        val base = Lib.safe(r.title)
+        val dest = if (r.series) File(parent, base) else Lib.uniqueDir(parent, base)
+        dest.mkdirs()
+        for (f in r.files) {
+            val src = File(r.stage, f.rel)
+            if (!src.exists()) continue
+            var target = File(dest, f.rel)
+            if (target.exists()) {
+                if (target.length() == f.size) { src.delete(); continue }
+                target = Lib.uniqueFile(target.parentFile ?: dest, target.name)
+            }
+            Lib.move(src, target)
+        }
+        r.stage.deleteRecursively()
+        importLibraryDir(dest, r.series, r.title)
+    }
+
+    private suspend fun importLibraryDir(d: File, series: Boolean, title: String): Long? {
+        val uri = Uri.fromFile(d).toString()
+        val existing = dao.allOnce().firstOrNull { it.folderUri == uri }
+        if (existing != null) {
+            rescan(existing)
+            return existing.id
+        }
+        return if (series) {
+            val eps = Importer.scanSeriesFiles(ctx, d)
+            val poster = Importer.findPoster(d)
+                ?: eps.firstOrNull()?.let { Importer.saveFrame(ctx, Uri.parse(it.uri), File(d, "poster.jpg")) }
+            val id = dao.insert(Media(title = title, isSeries = true, folderUri = uri, poster = poster))
+            dao.insertEpisodes(eps.map { it.copy(mediaId = id) })
+            id
+        } else {
+            val kids = d.listFiles()?.toList() ?: emptyList()
+            val video = kids.filter { Importer.isVideoName(it.name) }.minByOrNull { it.name } ?: return null
+            val ep = Importer.fileEpisode(ctx, video, 1, 1, kids.filter { Importer.isSubName(it.name) })
+            val poster = Importer.findPoster(d) ?: Importer.saveFrame(ctx, Uri.fromFile(video), File(d, "poster.jpg"))
+            val id = dao.insert(Media(title = title, isSeries = false, folderUri = uri, poster = poster))
+            dao.insertEpisodes(listOf(ep.copy(mediaId = id)))
+            id
+        }
     }
 
     fun media(id: Long) = dao.media(id)

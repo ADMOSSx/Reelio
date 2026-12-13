@@ -252,6 +252,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
     var edit by remember { mutableStateOf(false) }
     var del by remember { mutableStateOf(false) }
     var chooseSeason by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
     var browseSeason by remember { mutableStateOf<Int?>(null) }
     var notes by remember(m?.id) { mutableStateOf(m?.notes ?: "") }
     val open = remember { mutableStateMapOf<Int, Boolean>() }
@@ -297,6 +298,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                         }
                     }
                 }
+                if (fileBased) ActionItem(Icons.Default.Share, "مشاركة") { showShare = true }
                 if (fileBased && media.isSeries) ActionItem(Icons.Default.Add, "حلقات") { chooseSeason = true }
                 ActionItem(Icons.Default.Delete, "حذف") { del = true }
             }
@@ -389,6 +391,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         }
     }
 
+    if (showShare) ShareSendDialog(vm, media, eps) { showShare = false }
     if (chooseSeason) {
         val dirSeasons = remember(media.folderUri) {
             File(Uri.parse(media.folderUri ?: "").path ?: "").listFiles()?.count { it.isDirectory } ?: 0

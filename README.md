@@ -79,6 +79,16 @@ My Series/
 
 Files stay where they are. Reelio only keeps a reference to them (plus the posters and subtitles it creates), so deleting something from the library never deletes your video files.
 
+## Sharing between phones (phase 1)
+
+Send a movie or a series (whole, a season, or chosen episodes) from one phone to another, straight into the other phone's Reelio folder with the same structure, poster and subtitles.
+
+1. **Sender:** open the title → **Share** → choose episodes → the app shows an address like `192.168.43.1:40123` and a 10-character code.
+2. **Receiver:** **+** → **Receive from another phone** → type the address and the code.
+3. Files are sent unmodified, encrypted (AES-256-GCM, key derived from the code), verified with SHA-256, and a broken transfer **resumes** where it stopped.
+
+For now both phones must be on the same network: the same Wi-Fi, or a normal hotspot turned on by one of them. Automatic local hotspot and QR pairing are the next phase. Keep both screens on during a transfer. Only items inside the Reelio folder can be shared.
+
 ## Build it without Android Studio
 
 The repo includes a GitHub Actions workflow, so you can build everything from GitHub:
@@ -131,6 +141,7 @@ app/src/main/java/com/admoss/reelio/
 
 ## Ideas for later
 
+- [ ] Sharing phase 2: automatic hotspot + QR pairing, background service
 - [ ] Picture-in-picture
 - [ ] Brightness and volume swipe gestures
 - [ ] Optional poster and info lookup from TMDB
