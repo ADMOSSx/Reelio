@@ -140,6 +140,12 @@ fun App(vm: VM = viewModel()) {
         composable("library") {
             WithBar("library", nav, openMenu) { LibraryScreen(vm, false) { nav.navigate("details/$it") } }
         }
+        composable("share") {
+            WithBar("share", nav, openMenu) {
+                ShareScreen(vm, onSend = { nav.navigate("send") }, onReceive = { ensure { flow = Flow.Receive } })
+            }
+        }
+        composable("send") { SendPickerScreen(vm) { nav.popBackStack() } }
         composable("favs") {
             WithBar("favs", nav, openMenu) { LibraryScreen(vm, true) { nav.navigate("details/$it") } }
         }
@@ -331,7 +337,7 @@ fun App(vm: VM = viewModel()) {
             )
         }
 
-        Flow.Receive -> ShareReceiveDialog(vm, onClose = { flow = null }, onDone = { id -> flow = null; nav.navigate("details/$id") })
+        Flow.Receive -> ShareReceiveDialog(vm, onClose = { flow = null }, onDone = { ids -> flow = null; if (ids.size == 1) nav.navigate("details/${ids[0]}") else nav.navigate("library") })
 
         Flow.NewSeries -> {
             var t by remember { mutableStateOf("") }

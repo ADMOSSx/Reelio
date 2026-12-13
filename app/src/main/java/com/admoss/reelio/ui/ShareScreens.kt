@@ -3,6 +3,8 @@ package com.admoss.reelio.ui
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import android.view.WindowManager
 import android.widget.Toast
@@ -14,17 +16,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.admoss.reelio.data.Episode
+import com.admoss.reelio.data.HistoryEntry
 import com.admoss.reelio.data.Media
 import com.admoss.reelio.data.VM
 import com.admoss.reelio.share.Net
 import com.admoss.reelio.share.ReceiveSession
 import com.admoss.reelio.share.SendSession
+import com.admoss.reelio.share.ShareBundle
 import com.admoss.reelio.share.ShareProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,6 +37,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
+/** يسيب الشاشة شغالة ويمنع الواي فاي من النوم أثناء النقل */
 @Composable
 fun KeepAwake(active: Boolean = true) {
     val ctx = LocalContext.current
@@ -42,9 +48,18 @@ fun KeepAwake(active: Boolean = true) {
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reelio:share")
         try { wl.acquire(4 * 60 * 60 * 1000L) } catch (e: Exception) { }
+        @Suppress("DEPRECATION")
+        val wfl = try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            wm.createWifiLock(mode, "reelio:share").also { it.acquire() }
+        } catch (e: Exception) {
+            null
+        }
         onDispose {
             act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (wl.isHeld) wl.release()
+            try { if (wl.isHeld) wl.release() } catch (e: Exception) { }
+            try { if (wfl != null && wfl.isHeld) wfl.release() } catch (e: Exception) { }
         }
     }
 }
@@ -64,11 +79,12 @@ private fun ProgressBlock(p: ShareProgress) {
             Text("${fmtSize(p.done)} / ${fmtSize(p.total)}   ${speedText(p.speed)}", color = TextDim, fontSize = 12.sp)
             if (p.file.isNotEmpty()) Text(p.file, color = TextDim, fontSize = 11.sp, maxLines = 1)
         }
-        p.error?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B6B)) }
+        p.error?.let { Text(it, color = Color(0xFFFF6B6B), fontWeight = FontWeight.SemiBold) }
+        p.detail?.let { Text(it, color = TextDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
     }
 }
 
-/** مشاركة عمل من المكتبة: اختيار الحلقات (للمسلسلات) ثم عرض العنوان والكود */
+/** مشاركة عمل واحد من صفحة تفاصيله: اختيار الحلقات (للمسلسلات) ثم الإرسال */
 @Composable
 fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Unit) {
     val base = remember(media.folderUri) { File(Uri.parse(media.folderUri ?: "").path ?: "") }
@@ -114,47 +130,53 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
             dismissButton = { TextButton(onClick = onClose) { Text("إلغاء") } }
         )
     } else {
-        val item = remember { com.admoss.reelio.share.Net.buildShareItem(media, base, eps.filter { selected.contains(it.id) }) }
-        SendPanel(item, onClose)
+        val bundle = remember { ShareBundle(listOf(Net.buildShareItem(media, base, eps.filter { selected.contains(it.id) }))) }
+        SendPanel(vm, bundle, onClose)
     }
 }
 
+/** شاشة الإرسال: العنوان والكود وشريط التقدم */
 @Composable
-private fun SendPanel(item: com.admoss.reelio.share.ShareItem, onClose: () -> Unit) {
+fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
+    val ctx = LocalContext.current
     val code = remember { Net.newCode() }
-    val session = remember { SendSession(item, code) }
+    val session = remember { SendSession(bundle, code) }
     var port by remember { mutableIntStateOf(0) }
-    var prog by remember { mutableStateOf(ShareProgress("بيجهز...")) }
+    var prog by remember { mutableStateOf(ShareProgress("بيجهز...", needPeer = true)) }
     val addrs = remember { Net.localAddresses() }
+    val wifi = remember { Net.wifiInfo(ctx) }
     KeepAwake()
 
     LaunchedEffect(Unit) {
         try {
             port = withContext(Dispatchers.IO) { session.open() }
         } catch (e: Exception) {
-            prog = ShareProgress(error = "معرفتش أفتح الاتصال")
+            prog = ShareProgress(error = "معرفتش أفتح الاتصال", detail = "${e.javaClass.simpleName}: ${e.message}")
             return@LaunchedEffect
         }
         session.run { prog = it }
     }
+    LaunchedEffect(prog.finished) {
+        if (prog.finished) vm.addHistory(HistoryEntry(true, bundle.title, bundle.totalBytes, System.currentTimeMillis()))
+    }
     DisposableEffect(Unit) { onDispose { session.close() } }
 
-    val waiting = prog.done == 0L && prog.error == null && !prog.finished
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("مشاركة: ${item.title}") },
+        title = { Text("مشاركة: ${bundle.title}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (waiting && port > 0) {
-                    Text("على التليفون التاني: «+» ثم «استقبال من تليفون تاني» واكتب:", fontSize = 13.sp)
+                if (prog.needPeer && port > 0) {
+                    Text("على التليفون التاني: «المشاركة» ثم «استقبال» واكتب:", fontSize = 13.sp)
                     if (addrs.isEmpty()) Text("مفيش شبكة. وصّل التليفونين بنفس الواي فاي أو شغّل هوت سبوت.", color = TextDim)
                     addrs.forEach { Text("$it:$port", fontFamily = FontFamily.Monospace, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Green1) }
                     Text("الكود:", fontSize = 13.sp)
                     Text(code.chunked(5).joinToString("  "), fontFamily = FontFamily.Monospace, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("لازم التليفونين على نفس الشبكة (واي فاي، أو هوت سبوت عادي من واحد فيهم).", color = TextDim, fontSize = 11.sp)
+                    Text("لازم التليفونين على نفس الشبكة (واي فاي، أو هوت سبوت من واحد فيهم).", color = TextDim, fontSize = 11.sp)
                 }
                 ProgressBlock(prog)
-                Text("${item.files.size} ملف • ${fmtSize(item.files.sumOf { it.size })}", color = TextDim, fontSize = 12.sp)
+                Text("${bundle.fileCount} ملف • ${fmtSize(bundle.totalBytes)}", color = TextDim, fontSize = 12.sp)
+                wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
             }
         },
         confirmButton = {
@@ -165,7 +187,7 @@ private fun SendPanel(item: com.admoss.reelio.share.ShareItem, onClose: () -> Un
 
 /** استقبال من تليفون تاني: عنوان + كود */
 @Composable
-fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (Long) -> Unit) {
+fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var addr by remember { mutableStateOf("") }
@@ -173,6 +195,7 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (Long) -> Unit) {
     var running by remember { mutableStateOf(false) }
     var prog by remember { mutableStateOf<ShareProgress?>(null) }
     val ref = remember { arrayOfNulls<ReceiveSession>(1) }
+    val wifi = remember { Net.wifiInfo(ctx) }
     KeepAwake(running)
     DisposableEffect(Unit) { onDispose { ref[0]?.close() } }
 
@@ -190,7 +213,8 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (Long) -> Unit) {
                         code, { code = it.uppercase() }, label = { Text("الكود") },
                         singleLine = true
                     )
-                    Text("افتح المشاركة على التليفون التاني واكتب العنوان والكود اللي ظاهرين عنده.", color = TextDim, fontSize = 12.sp)
+                    Text("افتح «إرسال» على التليفون التاني واكتب العنوان والكود اللي ظاهرين عنده.", color = TextDim, fontSize = 12.sp)
+                    wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
                 }
                 prog?.let { ProgressBlock(it) }
             }
@@ -208,15 +232,20 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (Long) -> Unit) {
                         else -> {
                             running = true
                             prog = ShareProgress("بيتوصل...")
-                            val s = ReceiveSession(root, host, port, code)
+                            val s = ReceiveSession(ctx, root, host, port, code)
                             ref[0] = s
                             scope.launch {
                                 val r = s.run { prog = it }
                                 if (r != null) {
                                     prog = ShareProgress("بيرتب الملفات في المكتبة...")
-                                    val id = vm.finishReceive(r)
+                                    val ids = vm.finishReceive(r)
                                     running = false
-                                    if (id != null) onDone(id) else prog = ShareProgress(error = "وصلت الملفات بس معرفتش أضيفها للمكتبة. جرب «فحص الفولدر» من الإعدادات.")
+                                    if (ids.isNotEmpty()) {
+                                        vm.addHistory(HistoryEntry(false, r.title, r.bytes, System.currentTimeMillis()))
+                                        onDone(ids)
+                                    } else {
+                                        prog = ShareProgress(error = "وصلت الملفات بس معرفتش أضيفها للمكتبة. جرب «فحص الفولدر» من الإعدادات.")
+                                    }
                                 } else {
                                     running = false
                                 }

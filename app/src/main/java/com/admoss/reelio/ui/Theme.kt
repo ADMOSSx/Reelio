@@ -113,6 +113,7 @@ fun BottomBar(current: String, onNav: (String) -> Unit, onAdd: () -> Unit) {
     val items = listOf(
         "home" to Icons.Default.Home,
         "library" to Icons.Default.VideoLibrary,
+        "share" to Icons.Default.Share,
         "favs" to Icons.Default.Favorite,
         "add" to Icons.Default.Add
     )

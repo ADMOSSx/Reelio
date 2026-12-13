@@ -1,11 +1,16 @@
 package com.admoss.reelio.share
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.net.wifi.WifiManager
+import com.admoss.reelio.data.Episode
 import com.admoss.reelio.data.Importer
 import com.admoss.reelio.data.Media
-import com.admoss.reelio.data.Episode
-import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -48,13 +53,28 @@ data class ShareProgress(
     val speed: Long = 0,
     val file: String = "",
     val finished: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val detail: String? = null,
+    val needPeer: Boolean = false
 )
 
 class SendFile(val rel: String, val file: File) { val size: Long = file.length() }
 class ShareItem(val title: String, val series: Boolean, val files: List<SendFile>)
-class RFile(val rel: String, val size: Long)
-class ReceivedItem(val stage: File, val title: String, val series: Boolean, val files: List<RFile>)
+class FlatFile(val item: Int, val rel: String, val file: File) { val size: Long = file.length() }
+
+class ShareBundle(val items: List<ShareItem>) {
+    val flat: List<FlatFile> = items.flatMapIndexed { i, it -> it.files.map { f -> FlatFile(i, f.rel, f.file) } }
+    val totalBytes: Long = flat.sumOf { it.size }
+    val fileCount: Int get() = flat.size
+    val title: String get() = if (items.size == 1) items[0].title else "${items.size} عناصر"
+}
+
+class RFile(val item: Int, val rel: String, val size: Long)
+class ReceivedItem(val index: Int, val title: String, val series: Boolean, val files: List<RFile>)
+class ReceivedBundle(val stage: File, val items: List<ReceivedItem>) {
+    val bytes: Long get() = items.sumOf { it.files.sumOf { f -> f.size } }
+    val title: String get() = if (items.size == 1) items[0].title else "${items.size} عناصر"
+}
 
 object Net {
     private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -74,6 +94,17 @@ object Net {
             }
     } catch (e: Exception) {
         emptyList()
+    }
+
+    /** نوع الواي فاي وسرعة الوصلة (لو التليفون متوصل براوتر) */
+    @Suppress("DEPRECATION")
+    fun wifiInfo(ctx: Context): String? = try {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val i = wm.connectionInfo
+        if (i == null || i.linkSpeed <= 0) null
+        else "واي فاي ${if (i.frequency >= 4900) "5 GHz" else "2.4 GHz"} • ${i.linkSpeed} Mbps"
+    } catch (e: Exception) {
+        null
     }
 
     /** يجهّز قايمة الملفات اللي هتتبعت: بوستر + الفيديوهات المختارة + ترجماتها */
@@ -227,23 +258,29 @@ private class Meter(val total: Long, var done: Long, val onUpdate: (ShareProgres
     fun sub(n: Long) { done -= n }
 }
 
+private fun tech(e: Exception) = "${e.javaClass.simpleName}: ${e.message ?: ""}"
+
 private fun msgFor(e: Exception): String = when (e) {
     is ShareException -> e.message ?: "خطأ"
-    is SocketTimeoutException -> "الاتصال وقف (timeout). جرب تاني وهيكمل من حيث وقف."
-    is IOException -> "الاتصال انقطع. جرب تاني وهيكمل من حيث وقف."
+    is SocketTimeoutException -> "الاتصال وقف (timeout)."
+    is IOException -> "الاتصال انقطع."
     else -> e.message ?: "حصل خطأ"
 }
 
 // ---------------------------------------------------------------------------------------
-// المُرسل
+// المُرسل: بيفضل مستني، ولو الاتصال قطع بيستنى المستقبل يرجع ويكمل من حيث وقف
 // ---------------------------------------------------------------------------------------
-class SendSession(private val item: ShareItem, val code: String) {
+class SendSession(private val bundle: ShareBundle, val code: String) {
     private var server: ServerSocket? = null
     @Volatile private var client: Socket? = null
     @Volatile private var closed = false
+    @Volatile private var doneNow = 0L
 
     fun open(): Int {
-        val s = ServerSocket(0)
+        val s = ServerSocket()
+        s.reuseAddress = true
+        s.receiveBufferSize = 1 shl 20
+        s.bind(InetSocketAddress(0))
         server = s
         return s.localPort
     }
@@ -254,61 +291,93 @@ class SendSession(private val item: ShareItem, val code: String) {
         try { server?.close() } catch (e: Exception) { }
     }
 
+    private val manifestBytes: ByteArray by lazy {
+        val items = JSONArray()
+        bundle.items.forEach { it ->
+            val files = JSONArray()
+            it.files.forEach { f -> files.put(JSONObject().put("rel", f.rel).put("size", f.size)) }
+            items.put(JSONObject().put("title", it.title).put("series", it.series).put("files", files))
+        }
+        JSONObject().put("v", 2).put("items", items).toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun acceptAndAuth(srv: ServerSocket, master: ByteArray): Secure {
+        while (true) {
+            val sock = try {
+                srv.accept()
+            } catch (e: SocketTimeoutException) {
+                throw ShareException("التليفون التاني مارجعش يتوصل")
+            }
+            client = sock
+            var sec: Secure? = null
+            try {
+                sock.tcpNoDelay = true
+                sock.soTimeout = 20000
+                sec = Handshake.server(sock, master)
+            } catch (e: IOException) {
+                sec = null
+            }
+            if (sec != null) {
+                sock.soTimeout = 60000
+                return sec
+            }
+            try { sock.close() } catch (e: Exception) { }
+        }
+    }
+
     suspend fun run(onUpdate: (ShareProgress) -> Unit) = withContext(Dispatchers.IO) {
-        val total = item.files.sumOf { it.size }
+        val total = bundle.totalBytes
+        val wrapped: (ShareProgress) -> Unit = { p -> if (p.total > 0 && p.done > 0) doneNow = p.done; onUpdate(p) }
         try {
-            onUpdate(ShareProgress("مستني التليفون التاني...", 0, total))
+            onUpdate(ShareProgress("مستني التليفون التاني...", 0, total, needPeer = true))
             val srv = server ?: throw ShareException("الاتصال مش مفتوح")
             val master = Handshake.master(code)
-            var sec: Secure? = null
-            while (sec == null) {
-                val sock = srv.accept()
-                client = sock
-                try {
-                    sock.tcpNoDelay = true
-                    sock.soTimeout = 20000
-                    sec = Handshake.server(sock, master)
-                } catch (e: IOException) {
-                    sec = null
-                }
-                if (sec == null) {
-                    try { sock.close() } catch (e: Exception) { }
-                }
-            }
-            val chan: Secure = sec ?: throw ShareException("فشل الاتصال")
-            client?.soTimeout = 60000
-            onUpdate(ShareProgress("اتوصل. بيجهز الملفات...", 0, total))
-
-            val manifest = JSONObject().put("v", 1).put("title", item.title).put("series", item.series)
-            val arr = JSONArray()
-            item.files.forEach { arr.put(JSONObject().put("rel", it.rel).put("size", it.size)) }
-            manifest.put("files", arr)
-            chan.send('M', manifest.toString().toByteArray(Charsets.UTF_8))
-
-            val reply = chan.recv()
-            if (reply.type == 'X') throw ShareException("المستقبل رفض النقل (غالباً المساحة عنده مش كفاية)")
-            if (reply.type != 'O' || reply.len != item.files.size * 8) throw ShareException("رد غير صالح من المستقبل")
-            val bb = ByteBuffer.wrap(reply.data, reply.off, reply.len)
-            val offsets = LongArray(item.files.size) { bb.long }
-
-            val meter = Meter(total, offsets.sum(), onUpdate, "بيبعت...")
-            item.files.forEachIndexed { i, f ->
+            var finished = false
+            while (!finished) {
                 ensureActive()
-                sendFile(chan, f, offsets[i].coerceIn(0L, f.size), meter)
+                val chan = acceptAndAuth(srv, master)
+                srv.soTimeout = 5 * 60 * 1000
+                try {
+                    transfer(chan, wrapped)
+                    finished = true
+                } catch (e: ShareException) {
+                    throw e
+                } catch (e: IOException) {
+                    if (closed) throw e
+                    try { client?.close() } catch (x: Exception) { }
+                    onUpdate(ShareProgress("الاتصال اتقطع. مستني التليفون التاني يرجع تلقائي...", doneNow, total, detail = tech(e), needPeer = true))
+                }
             }
-            chan.send('E')
-            chan.recv()
-            onUpdate(ShareProgress("تم الإرسال", total, total, 0, "", finished = true))
+            onUpdate(ShareProgress("تم الإرسال", total, total, finished = true))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            onUpdate(ShareProgress(status = "", total = total, error = if (closed) "اتلغت المشاركة" else msgFor(e)))
+            onUpdate(ShareProgress(total = total, error = if (closed) "اتلغت المشاركة" else msgFor(e), detail = if (closed) null else tech(e)))
         } finally {
             close()
         }
     }
 
-    private fun sendFile(sec: Secure, f: SendFile, offset: Long, meter: Meter) {
+    private fun transfer(chan: Secure, onUpdate: (ShareProgress) -> Unit) {
+        val total = bundle.totalBytes
+        onUpdate(ShareProgress("اتوصل. بيجهز الملفات...", doneNow, total))
+        chan.send('M', manifestBytes)
+        val reply = chan.recv()
+        if (reply.type == 'X') throw ShareException("المستقبل رفض النقل (غالباً المساحة عنده مش كفاية)")
+        val flat = bundle.flat
+        if (reply.type != 'O' || reply.len != flat.size * 8) throw ShareException("رد غير صالح من المستقبل")
+        val bb = ByteBuffer.wrap(reply.data, reply.off, reply.len)
+        val offsets = LongArray(flat.size) { bb.long }
+        val meter = Meter(total, offsets.sum(), onUpdate, "بيبعت...")
+        flat.forEachIndexed { i, f ->
+            if (closed) throw IOException("closed")
+            sendFile(chan, f, offsets[i].coerceIn(0L, f.size), meter)
+        }
+        chan.send('E')
+        try { chan.recv() } catch (e: IOException) { }
+    }
+
+    private fun sendFile(sec: Secure, f: FlatFile, offset: Long, meter: Meter) {
         if (f.size == 0L || offset >= f.size) return
         var start = offset
         var attempt = 0
@@ -347,11 +416,18 @@ class SendSession(private val item: ShareItem, val code: String) {
 }
 
 // ---------------------------------------------------------------------------------------
-// المستقبل
+// المستقبل: لو الاتصال قطع بيحاول يرجع لوحده ويكمل من حيث وقف
 // ---------------------------------------------------------------------------------------
-class ReceiveSession(private val libRoot: File, private val host: String, private val port: Int, private val code: String) {
+class ReceiveSession(
+    private val ctx: Context,
+    private val libRoot: File,
+    private val host: String,
+    private val port: Int,
+    private val code: String
+) {
     @Volatile private var sock: Socket? = null
     @Volatile private var closed = false
+    @Volatile private var gotConnected = false
 
     fun close() {
         closed = true
@@ -361,89 +437,152 @@ class ReceiveSession(private val libRoot: File, private val host: String, privat
     private fun safeRel(rel: String): Boolean =
         rel.isNotBlank() && !rel.startsWith("/") && !rel.contains("\\") && rel.split("/").none { it == ".." || it.isEmpty() }
 
-    suspend fun run(onUpdate: (ShareProgress) -> Unit): ReceivedItem? = withContext(Dispatchers.IO) {
-        try {
-            onUpdate(ShareProgress("بيتوصل..."))
-            val s = Socket()
-            sock = s
-            s.connect(InetSocketAddress(host, port), 10000)
-            s.tcpNoDelay = true
-            s.soTimeout = 20000
-            val sec = Handshake.client(s, Handshake.master(code))
-            s.soTimeout = 60000
-
-            val mf = sec.recv()
-            if (mf.type != 'M') throw ShareException("رد غير صالح من المُرسل")
-            val json = JSONObject(String(mf.data, mf.off, mf.len, Charsets.UTF_8))
-            val title = json.getString("title")
-            val series = json.getBoolean("series")
-            val arr = json.getJSONArray("files")
-            if (arr.length() > 5000) throw ShareException("عدد الملفات كبير جداً")
-            val files = (0 until arr.length()).map {
-                val o = arr.getJSONObject(it)
-                RFile(o.getString("rel"), o.getLong("size"))
-            }
-
-            val id = MessageDigest.getInstance("SHA-256").digest(mf.data.copyOfRange(mf.off, mf.off + mf.len))
-                .joinToString("") { "%02x".format(it) }.take(16)
-            val stage = File(libRoot, ".incoming/$id")
-            stage.mkdirs()
-            val canon = stage.canonicalPath + File.separator
-            for (f in files) {
-                if (!safeRel(f.rel) || f.size < 0 || !File(stage, f.rel).canonicalPath.startsWith(canon))
-                    throw ShareException("مسار ملف غير آمن، اتلغى النقل")
-            }
-
-            val offsets = LongArray(files.size) { i ->
-                val f = files[i]
-                val fin = File(stage, f.rel)
-                val part = File(stage, f.rel + ".part")
-                when {
-                    f.size == 0L -> 0L
-                    fin.exists() && fin.length() == f.size -> f.size
-                    part.exists() && part.length() < f.size -> part.length()
-                    else -> { part.delete(); 0L }
+    /** يوصّل السوكيت على شبكة الواي فاي صراحةً (بدل ما أندرويد يختار شبكة تانية) */
+    @Suppress("DEPRECATION")
+    private fun connect(): Socket {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val wifi = try {
+            cm?.allNetworks?.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        } catch (e: Exception) {
+            null
+        }
+        if (wifi != null) {
+            val s: Socket? = try { wifi.socketFactory.createSocket() } catch (e: Exception) { null }
+            if (s != null) {
+                try {
+                    sock = s
+                    s.connect(InetSocketAddress(host, port), 10000)
+                    return s
+                } catch (e: IOException) {
+                    try { s.close() } catch (x: Exception) { }
+                    if (closed) throw e
                 }
             }
-            val need = files.sumOf { it.size } - offsets.sum()
-            if (need > stage.usableSpace - 100L * 1024 * 1024) {
-                sec.send('X')
-                throw ShareException("المساحة مش كفاية. محتاج حوالي ${need / 1048576} MB")
-            }
-            val ob = ByteBuffer.allocate(files.size * 8)
-            offsets.forEach { ob.putLong(it) }
-            sec.send('O', ob.array())
+        }
+        val s = Socket()
+        sock = s
+        s.connect(InetSocketAddress(host, port), 10000)
+        return s
+    }
 
-            val total = files.sumOf { it.size }
-            val meter = Meter(total, offsets.sum(), onUpdate, "بيستقبل...")
-            files.forEachIndexed { i, f ->
+    suspend fun run(onUpdate: (ShareProgress) -> Unit): ReceivedBundle? = withContext(Dispatchers.IO) {
+        var doneNow = 0L
+        var totalNow = 0L
+        val wrapped: (ShareProgress) -> Unit = { p ->
+            if (p.total > 0 && p.done > 0) { doneNow = p.done; totalNow = p.total }
+            onUpdate(p)
+        }
+        try {
+            var result: ReceivedBundle? = null
+            var attempts = 0
+            while (result == null) {
                 ensureActive()
-                receiveFile(sec, stage, f, offsets[i], meter)
+                try {
+                    result = transferOnce(wrapped)
+                } catch (e: ShareException) {
+                    throw e
+                } catch (e: IOException) {
+                    if (closed) throw e
+                    if (gotConnected) { attempts = 0; gotConnected = false }
+                    attempts++
+                    if (attempts > 40) throw e
+                    wrapped(ShareProgress("الاتصال اتقطع. بيحاول يرجع تلقائي ($attempts)...", doneNow, totalNow, detail = tech(e)))
+                    delay(2000)
+                }
             }
-            val end = sec.recv()
-            if (end.type != 'E') throw ShareException("نهاية غير متوقعة")
-            sec.send('K')
-            onUpdate(ShareProgress("وصل كل حاجة", total, total, 0, ""))
-            ReceivedItem(stage, title, series, files)
+            result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            onUpdate(ShareProgress(error = if (closed) "اتلغى الاستقبال" else msgFor(e)))
+            onUpdate(ShareProgress(error = if (closed) "اتلغى الاستقبال" else msgFor(e), detail = if (closed) null else tech(e)))
             null
         } finally {
             close()
         }
     }
 
+    private fun transferOnce(onUpdate: (ShareProgress) -> Unit): ReceivedBundle {
+        onUpdate(ShareProgress("بيتوصل..."))
+        val s = connect()
+        s.tcpNoDelay = true
+        s.soTimeout = 20000
+        val sec = Handshake.client(s, Handshake.master(code))
+        s.soTimeout = 60000
+        gotConnected = true
+
+        val mf = sec.recv()
+        if (mf.type != 'M') throw ShareException("رد غير صالح من المُرسل")
+        val json = JSONObject(String(mf.data, mf.off, mf.len, Charsets.UTF_8))
+        val itemsJson = json.getJSONArray("items")
+        val items = ArrayList<ReceivedItem>()
+        val flat = ArrayList<RFile>()
+        for (i in 0 until itemsJson.length()) {
+            val o = itemsJson.getJSONObject(i)
+            val arr = o.getJSONArray("files")
+            val list = (0 until arr.length()).map {
+                val fo = arr.getJSONObject(it)
+                RFile(i, fo.getString("rel"), fo.getLong("size"))
+            }
+            items.add(ReceivedItem(i, o.getString("title"), o.getBoolean("series"), list))
+            flat.addAll(list)
+        }
+        if (flat.size > 20000) throw ShareException("عدد الملفات كبير جداً")
+
+        val id = MessageDigest.getInstance("SHA-256").digest(mf.data.copyOfRange(mf.off, mf.off + mf.len))
+            .joinToString("") { "%02x".format(it) }.take(16)
+        val stage = File(libRoot, ".incoming/$id")
+        stage.mkdirs()
+        val canon = stage.canonicalPath + File.separator
+        for (f in flat) {
+            if (!safeRel(f.rel) || f.size < 0 || !pathOf(stage, f, false).canonicalPath.startsWith(canon))
+                throw ShareException("مسار ملف غير آمن، اتلغى النقل")
+        }
+
+        val offsets = LongArray(flat.size) { i ->
+            val f = flat[i]
+            val fin = pathOf(stage, f, false)
+            val part = pathOf(stage, f, true)
+            when {
+                f.size == 0L -> 0L
+                fin.exists() && fin.length() == f.size -> f.size
+                part.exists() && part.length() < f.size -> part.length()
+                else -> { part.delete(); 0L }
+            }
+        }
+        val need = flat.sumOf { it.size } - offsets.sum()
+        if (need > stage.usableSpace - 100L * 1024 * 1024) {
+            sec.send('X')
+            throw ShareException("المساحة مش كفاية. محتاج حوالي ${need / 1048576} MB")
+        }
+        val ob = ByteBuffer.allocate(flat.size * 8)
+        offsets.forEach { ob.putLong(it) }
+        sec.send('O', ob.array())
+
+        val total = flat.sumOf { it.size }
+        val meter = Meter(total, offsets.sum(), onUpdate, "بيستقبل...")
+        flat.forEachIndexed { i, f ->
+            if (closed) throw IOException("closed")
+            receiveFile(sec, stage, f, offsets[i], meter)
+        }
+        val end = sec.recv()
+        if (end.type != 'E') throw ShareException("نهاية غير متوقعة")
+        sec.send('K')
+        onUpdate(ShareProgress("وصل كل حاجة", total, total, 0, ""))
+        return ReceivedBundle(stage, items)
+    }
+
+    private fun pathOf(stage: File, f: RFile, part: Boolean): File =
+        File(File(stage, f.item.toString()), if (part) f.rel + ".part" else f.rel)
+
     private fun receiveFile(sec: Secure, stage: File, f: RFile, off0: Long, meter: Meter) {
-        val fin = File(stage, f.rel)
+        val fin = pathOf(stage, f, false)
         if (f.size == 0L) {
             fin.parentFile?.mkdirs()
             if (!fin.exists()) fin.createNewFile()
             return
         }
         if (off0 >= f.size && fin.exists() && fin.length() == f.size) return
-        val part = File(stage, f.rel + ".part")
+        val part = pathOf(stage, f, true)
         part.parentFile?.mkdirs()
         var off = off0
         var attempt = 0

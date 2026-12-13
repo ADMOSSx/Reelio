@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import com.admoss.reelio.share.ReceivedItem
+import com.admoss.reelio.share.ReceivedBundle
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -31,6 +33,8 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import kotlin.math.roundToInt
 
+data class HistoryEntry(val send: Boolean, val title: String, val bytes: Long, val time: Long)
+
 class VM(app: Application) : AndroidViewModel(app) {
     private val ctx: Context = app.applicationContext
     private val dao = AppDb.get(ctx).dao()
@@ -44,6 +48,27 @@ class VM(app: Application) : AndroidViewModel(app) {
     private val prefs = ctx.getSharedPreferences("reelio", Context.MODE_PRIVATE)
     private val _library = MutableStateFlow(prefs.getString("library", null))
     val library: StateFlow<String?> = _library
+
+    private fun loadHistory(): List<HistoryEntry> = try {
+        val a = JSONArray(prefs.getString("history", "[]"))
+        (0 until a.length()).map {
+            val o = a.getJSONObject(it)
+            HistoryEntry(o.getBoolean("s"), o.getString("t"), o.getLong("b"), o.getLong("w"))
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private val _history = MutableStateFlow(loadHistory())
+    val history: StateFlow<List<HistoryEntry>> = _history
+
+    fun addHistory(e: HistoryEntry) {
+        val l = (listOf(e) + _history.value).take(30)
+        _history.value = l
+        val arr = JSONArray()
+        l.forEach { arr.put(JSONObject().put("s", it.send).put("t", it.title).put("b", it.bytes).put("w", it.time)) }
+        prefs.edit().putString("history", arr.toString()).apply()
+    }
 
     fun libRoot(): File? = _library.value?.let { File(it) }?.takeIf { it.isDirectory }
     fun unsafeReason(src: File): String? {
@@ -153,24 +178,29 @@ class VM(app: Application) : AndroidViewModel(app) {
     }
 
     /** بعد ما الاستقبال يخلص: ينقل الملفات من فولدر الانتظار لمكانها في المكتبة ويضيفها للقايمة */
-    suspend fun finishReceive(r: ReceivedItem): Long? = withContext(Dispatchers.IO) {
-        val root = libRoot() ?: return@withContext null
-        val parent = File(root, if (r.series) Lib.SERIES else Lib.MOVIES)
-        val base = Lib.safe(r.title)
-        val dest = if (r.series) File(parent, base) else Lib.uniqueDir(parent, base)
-        dest.mkdirs()
-        for (f in r.files) {
-            val src = File(r.stage, f.rel)
-            if (!src.exists()) continue
-            var target = File(dest, f.rel)
-            if (target.exists()) {
-                if (target.length() == f.size) { src.delete(); continue }
-                target = Lib.uniqueFile(target.parentFile ?: dest, target.name)
+    suspend fun finishReceive(b: ReceivedBundle): List<Long> = withContext(Dispatchers.IO) {
+        val root = libRoot() ?: return@withContext emptyList()
+        val ids = ArrayList<Long>()
+        for (r in b.items) {
+            val srcDir = File(b.stage, r.index.toString())
+            val parent = File(root, if (r.series) Lib.SERIES else Lib.MOVIES)
+            val base = Lib.safe(r.title)
+            val dest = if (r.series) File(parent, base) else Lib.uniqueDir(parent, base)
+            dest.mkdirs()
+            for (f in r.files) {
+                val src = File(srcDir, f.rel)
+                if (!src.exists()) continue
+                var target = File(dest, f.rel)
+                if (target.exists()) {
+                    if (target.length() == f.size) { src.delete(); continue }
+                    target = Lib.uniqueFile(target.parentFile ?: dest, target.name)
+                }
+                Lib.move(src, target)
             }
-            Lib.move(src, target)
+            importLibraryDir(dest, r.series, r.title)?.let { ids.add(it) }
         }
-        r.stage.deleteRecursively()
-        importLibraryDir(dest, r.series, r.title)
+        b.stage.deleteRecursively()
+        ids
     }
 
     private suspend fun importLibraryDir(d: File, series: Boolean, title: String): Long? {
