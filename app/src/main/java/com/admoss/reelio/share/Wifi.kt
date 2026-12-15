@@ -15,6 +15,8 @@ import android.net.wifi.SoftApConfiguration
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
+import android.net.wifi.p2p.WifiP2pConfig
+import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
+import java.security.SecureRandom
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -146,6 +149,125 @@ class LocalHotspot(private val ctx: Context) {
             cont.resumeWithException(ShareException("اقفل الهوت سبوت أو التيذرينج العادي وجرب تاني"))
         }
         cont.invokeOnCancellation { stop() }
+    }
+}
+
+class DirectInfo(val ssid: String, val pass: String)
+
+/** Wi-Fi Direct على 5 GHz (أندرويد 10+): مجموعة باسم وباسورد محددين، والمستقبل بيتوصل بيها من الـ QR */
+class DirectGroup(private val ctx: Context) {
+    private var manager: WifiP2pManager? = null
+    private var channel: WifiP2pManager.Channel? = null
+
+    @Suppress("DEPRECATION")
+    fun supported(): Boolean = try {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        Build.VERSION.SDK_INT >= 29 &&
+            ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) &&
+            wm.is5GHzBandSupported
+    } catch (e: Exception) {
+        false
+    }
+
+    fun stop() {
+        try {
+            val m = manager
+            val c = channel
+            if (m != null && c != null) {
+                m.removeGroup(c, null)
+                if (Build.VERSION.SDK_INT >= 27) c.close()
+            }
+        } catch (e: Exception) { }
+        manager = null
+        channel = null
+    }
+
+    private fun rnd(n: Int, chars: String): String {
+        val r = SecureRandom()
+        return (1..n).map { chars[r.nextInt(chars.length)] }.joinToString("")
+    }
+
+    @SuppressLint("MissingPermission")
+    suspend fun start(): DirectInfo = suspendCancellableCoroutine { cont ->
+        if (Build.VERSION.SDK_INT < 29) {
+            cont.resumeWithException(ShareException("الوضع السريع محتاج أندرويد 10 أو أحدث"))
+            return@suspendCancellableCoroutine
+        }
+        val app = ctx.applicationContext
+        val wm = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        if (!wm.isWifiEnabled) {
+            cont.resumeWithException(ShareException("شغّل الواي فاي الأول (مش لازم تتوصل بشبكة)"))
+            return@suspendCancellableCoroutine
+        }
+        val m = app.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+        if (m == null) {
+            cont.resumeWithException(ShareException("الواي فاي دايركت مش موجود على التليفون ده"))
+            return@suspendCancellableCoroutine
+        }
+        stop()
+        try {
+            val ch = m.initialize(app, Looper.getMainLooper(), null)
+            manager = m
+            channel = ch
+            val alnum = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+            val name = "DIRECT-" + rnd(2, alnum) + "-Reelio"
+            val pass = rnd(12, alnum)
+            val cfg = WifiP2pConfig.Builder()
+                .setNetworkName(name)
+                .setPassphrase(pass)
+                .enablePersistentMode(false)
+                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
+                .build()
+            val create = {
+                m.createGroup(ch, cfg, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        if (cont.isActive) cont.resume(DirectInfo(name, pass))
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        if (cont.isActive) {
+                            cont.resumeWithException(
+                                ShareException(
+                                    when (reason) {
+                                        1 -> "الواي فاي دايركت مش مدعوم على التليفون ده"
+                                        2 -> "الواي فاي دايركت مشغول. جرب تاني بعد لحظات"
+                                        else -> "معرفتش أنشئ مجموعة واي فاي دايركت"
+                                    }
+                                )
+                            )
+                        }
+                    }
+                })
+            }
+            m.removeGroup(ch, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() { create() }
+                override fun onFailure(reason: Int) { create() }
+            })
+        } catch (e: SecurityException) {
+            cont.resumeWithException(ShareException("مفيش صلاحية للواي فاي دايركت"))
+        } catch (e: Exception) {
+            cont.resumeWithException(ShareException("معرفتش أشغّل الواي فاي دايركت"))
+        }
+        cont.invokeOnCancellation { stop() }
+    }
+
+    /** تردد المجموعة بعد ما تتكوّن (لو التليفون بيرجعه) */
+    @SuppressLint("MissingPermission")
+    suspend fun frequency(): Int? = suspendCancellableCoroutine { cont ->
+        val m = manager
+        val c = channel
+        if (m == null || c == null) {
+            cont.resume(null)
+            return@suspendCancellableCoroutine
+        }
+        try {
+            m.requestGroupInfo(c) { g ->
+                val f = try { g?.javaClass?.getMethod("getFrequency")?.invoke(g) as? Int } catch (e: Exception) { null }
+                if (cont.isActive) cont.resume(f)
+            }
+        } catch (e: Exception) {
+            if (cont.isActive) cont.resume(null)
+        }
     }
 }
 

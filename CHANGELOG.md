@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — faster, nicer sharing
+- **Fast mode:** Wi-Fi Direct group on 5 GHz (Android 10+, QR pairing as before) with automatic fallback to the regular local hotspot, then same-network mode
+- **Pipelined transfer:** disk read + hashing and encryption + network now run on separate threads on the sender; network read and decrypt + write on separate threads on the receiver; bigger frames and socket buffers
+- **Transfer screen:** progress ring, live and average speed, ETA, speed graph, per-item progress with poster thumbnails
+- **Receiver confirmation:** sender's device name, poster previews, sizes, free space, accept/decline, and a matching 4-digit PIN on both phones
+- **Share tab:** animated cards, device and Wi-Fi status chips; search in the send picker
+- Protocol version 3: update Reelio on both phones
+
 ## 1.0.0 — first release
 - Library for local movies and series with seasons, posters, genres, ratings, favorites and notes
 - Organized `Reelio/Movies` + `Reelio/Series` folder with move-on-add, in-app file browser and re-scan

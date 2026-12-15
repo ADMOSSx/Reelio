@@ -1,6 +1,20 @@
 package com.admoss.reelio.ui
 
+import android.content.Context
 import android.net.Uri
+import android.net.wifi.WifiManager
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.draw.scale
+import com.admoss.reelio.data.Storage
+import com.admoss.reelio.share.DirectGroup
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -49,16 +63,21 @@ private fun BigAction(
     title: String, subtitle: String, icon: ImageVector, brush: Brush, tint: Color,
     modifier: Modifier, onClick: () -> Unit
 ) {
+    val inf = rememberInfiniteTransition(label = "pulse")
+    val pulse by inf.animateFloat(
+        initialValue = 0.9f, targetValue = 1.2f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
+    )
     Box(
         modifier.aspectRatio(0.95f).clip(RoundedCornerShape(28.dp)).background(brush)
             .clickable(onClick = onClick).padding(18.dp)
     ) {
         Box(
-            Modifier.size(130.dp).align(Alignment.TopEnd).offset(x = 36.dp, y = (-36).dp)
+            Modifier.size(130.dp).align(Alignment.TopEnd).offset(x = 36.dp, y = (-36).dp).scale(pulse)
                 .background(Color.White.copy(alpha = 0.10f), CircleShape)
         )
         Box(
-            Modifier.size(70.dp).align(Alignment.BottomEnd).offset(x = 20.dp, y = 24.dp)
+            Modifier.size(70.dp).align(Alignment.BottomEnd).offset(x = 20.dp, y = 24.dp).scale(2.1f - pulse)
                 .background(Color.White.copy(alpha = 0.08f), CircleShape)
         )
         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -89,6 +108,18 @@ private fun InfoCard(icon: ImageVector, value: String, label: String, modifier: 
     }
 }
 
+@Composable
+private fun StatusChip(text: String, ok: Boolean) {
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(Surface2).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(8.dp).background(if (ok) Green1 else Color(0xFFFFB454), CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 12.sp)
+    }
+}
+
 /** تبويب «المشاركة» في الشريط السفلي */
 @Composable
 fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
@@ -98,6 +129,13 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
     val free = remember(lib, history.size) { lib?.let { File(it).usableSpace } }
     val sendBrush = Brush.linearGradient(listOf(Green1, Green2))
     val recvBrush = Brush.linearGradient(listOf(Color(0xFF1F9E7A), Color(0xFF0E5445)))
+    val ctx = LocalContext.current
+    val device = remember { Net.deviceName(ctx) }
+    val wifiOn = remember {
+        try { (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).isWifiEnabled } catch (e: Exception) { false }
+    }
+    val fast = remember { DirectGroup(ctx).supported() }
+    val storageOk = remember { Storage.granted(ctx) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -105,6 +143,18 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                 Text("المشاركة", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("ابعت أفلامك ومسلسلاتك لتليفون تاني، مرتبة وجاهزة، من غير نت.", color = TextDim, fontSize = 13.sp)
             }
+        }
+        item {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusChip(device, true)
+                StatusChip(if (wifiOn) "واي فاي شغال" else "الواي فاي مقفول", wifiOn)
+                StatusChip(if (fast) "5 GHz متاح" else "5 GHz مش متاح", fast)
+                StatusChip(if (storageOk) "صلاحية الملفات ✓" else "صلاحية الملفات ناقصة", storageOk)
+            }
+            Spacer(Modifier.height(10.dp))
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -180,6 +230,10 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
     val selected = remember { mutableStateListOf<Long>() }
     var bundle by remember { mutableStateOf<ShareBundle?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val shown = remember(items, query) {
+        if (query.isBlank()) items else items.filter { it.title.contains(query.trim(), ignoreCase = true) }
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,6 +243,11 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
                 Text(if (selected.isEmpty()) "اضغط على الأعمال لتحديدها" else "${selected.size} محدد", color = TextDim, fontSize = 12.sp)
             }
         }
+        OutlinedTextField(
+            query, { query = it }, singleLine = true, placeholder = { Text("ابحث بالاسم...") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        )
         if (skipped > 0) {
             Text(
                 "$skipped عمل مش ظاهر لأنه مش جوه فولدر Reelio (اتضاف من غير نقل).",
@@ -207,7 +266,7 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(vertical = 10.dp)
             ) {
-                items(items, key = { it.id }) { m ->
+                items(shown, key = { it.id }) { m ->
                     val on = selected.contains(m.id)
                     val toggle = { if (on) selected.remove(m.id) else selected.add(m.id); Unit }
                     Box {

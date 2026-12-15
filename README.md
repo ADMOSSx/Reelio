@@ -85,16 +85,20 @@ Files stay where they are. Reelio only keeps a reference to them (plus the poste
 
 ## Sharing between phones (fully offline)
 
-A dedicated **Share** tab in the bottom bar with big **Send** and **Receive** cards and a transfer history.
+A dedicated **Share** tab with big **Send** and **Receive** cards, status chips (device, Wi-Fi, 5 GHz, storage) and a transfer history.
 
-1. **Send:** pick one or more movies or series (or open a title → **Share** to choose specific episodes). The app starts a temporary **local hotspot** (no internet, no router) and shows a **QR code**.
-2. **Receive:** on the other phone tap **Receive → Scan QR**. The phone joins the hotspot automatically (approve the system prompt once) and the transfer starts.
-3. Files are sent unmodified, encrypted (AES-256-GCM, key derived from the QR's code), verified with SHA-256, and placed straight into the receiver's Reelio folder with the same structure, poster and subtitles.
-4. If the connection drops, the receiver **reconnects automatically** and the transfer resumes where it stopped.
+1. **Send:** pick movies or series (search by name), or open a title → **Share** to choose episodes. The app prepares a direct connection and shows a **QR code**:
+   - **Fast (5 GHz):** a Wi-Fi Direct group on the 5 GHz band (Android 10+). This is the mode to use for speed.
+   - **Normal:** a temporary local hotspot (often 2.4 GHz, so slower).
+   - **Same network:** both phones on one Wi-Fi.
+   If Fast isn't available on a phone, Reelio falls back automatically.
+2. **Receive:** **Receive → Scan QR**. The phone joins automatically (approve the system prompt once). A **confirmation screen** shows who is sending, poster previews, sizes and a 4-digit PIN that must match on both phones.
+3. A full **transfer screen** shows progress, live and average speed, ETA and per-item progress.
+4. Files are sent unmodified, encrypted (AES-256-GCM, key derived from the QR's code), verified with SHA-256, and placed straight into the receiver's Reelio folder. If the connection drops, the receiver reconnects and resumes.
 
-The QR code is generated and scanned on the device (ZXing + CameraX), so no internet and no Google Play Services are needed. If the direct hotspot isn't available on a phone, switch to **Same network** (both phones on one Wi-Fi) or type the address and code manually.
+The QR code is generated and scanned on the device (ZXing + CameraX): no internet and no Google Play Services needed. Install the same version on both phones. Real speed depends on the band: 2.4 GHz is typically a few MB/s, 5 GHz can be several times faster, depending on the phones.
 
-Requirements: the sending phone needs Android 8+ for the direct hotspot (location services must be on up to Android 12; Android 13+ uses the *Nearby devices* permission). Keep both screens on during a transfer. Only items inside the Reelio folder can be shared.
+Requirements: Android 8+ on the sender for the normal hotspot, Android 10+ for Fast mode (location must be on up to Android 12; Android 13+ uses *Nearby devices*). Keep both screens on during a transfer. Only items inside the Reelio folder can be shared.
 
 ## Build it without Android Studio
 
