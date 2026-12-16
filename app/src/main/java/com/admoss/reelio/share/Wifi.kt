@@ -1,5 +1,9 @@
 package com.admoss.reelio.share
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -108,16 +112,16 @@ class LocalHotspot(private val ctx: Context) {
     }
 
     private fun reasonText(r: Int) = when (r) {
-        1 -> "مفيش قناة واي فاي متاحة للهوت سبوت"
-        3 -> "التليفون مش قادر يشغّل الهوت سبوت دلوقتي (فيه وضع تاني شغال)"
-        4 -> "الهوت سبوت ممنوع على التليفون ده"
-        else -> "معرفتش أشغّل الهوت سبوت"
+        1 -> S(R.string.k089)
+        3 -> S(R.string.k090)
+        4 -> S(R.string.k091)
+        else -> S(R.string.k092)
     }
 
     @SuppressLint("MissingPermission")
     suspend fun start(): HotspotInfo = suspendCancellableCoroutine { cont ->
         if (Build.VERSION.SDK_INT < 26) {
-            cont.resumeWithException(ShareException("الهوت سبوت المباشر محتاج أندرويد 8 أو أحدث"))
+            cont.resumeWithException(ShareException(S(R.string.k093)))
             return@suspendCancellableCoroutine
         }
         stop()
@@ -133,7 +137,7 @@ class LocalHotspot(private val ctx: Context) {
                     val info = credentials(res)
                     if (info == null) {
                         stop()
-                        cont.resumeWithException(ShareException("معرفتش أقرا بيانات الهوت سبوت"))
+                        cont.resumeWithException(ShareException(S(R.string.k094)))
                     } else {
                         cont.resume(info)
                     }
@@ -144,9 +148,9 @@ class LocalHotspot(private val ctx: Context) {
                 }
             }, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {
-            cont.resumeWithException(ShareException("مفيش صلاحية لتشغيل الهوت سبوت"))
+            cont.resumeWithException(ShareException(S(R.string.k095)))
         } catch (e: IllegalStateException) {
-            cont.resumeWithException(ShareException("اقفل الهوت سبوت أو التيذرينج العادي وجرب تاني"))
+            cont.resumeWithException(ShareException(S(R.string.k096)))
         }
         cont.invokeOnCancellation { stop() }
     }
@@ -190,18 +194,18 @@ class DirectGroup(private val ctx: Context) {
     @SuppressLint("MissingPermission")
     suspend fun start(): DirectInfo = suspendCancellableCoroutine { cont ->
         if (Build.VERSION.SDK_INT < 29) {
-            cont.resumeWithException(ShareException("الوضع السريع محتاج أندرويد 10 أو أحدث"))
+            cont.resumeWithException(ShareException(S(R.string.k097)))
             return@suspendCancellableCoroutine
         }
         val app = ctx.applicationContext
         val wm = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
         if (!wm.isWifiEnabled) {
-            cont.resumeWithException(ShareException("شغّل الواي فاي الأول (مش لازم تتوصل بشبكة)"))
+            cont.resumeWithException(ShareException(S(R.string.k098)))
             return@suspendCancellableCoroutine
         }
         val m = app.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
         if (m == null) {
-            cont.resumeWithException(ShareException("الواي فاي دايركت مش موجود على التليفون ده"))
+            cont.resumeWithException(ShareException(S(R.string.k099)))
             return@suspendCancellableCoroutine
         }
         stop()
@@ -229,9 +233,9 @@ class DirectGroup(private val ctx: Context) {
                             cont.resumeWithException(
                                 ShareException(
                                     when (reason) {
-                                        1 -> "الواي فاي دايركت مش مدعوم على التليفون ده"
-                                        2 -> "الواي فاي دايركت مشغول. جرب تاني بعد لحظات"
-                                        else -> "معرفتش أنشئ مجموعة واي فاي دايركت"
+                                        1 -> S(R.string.k100)
+                                        2 -> S(R.string.k101)
+                                        else -> S(R.string.k102)
                                     }
                                 )
                             )
@@ -244,9 +248,9 @@ class DirectGroup(private val ctx: Context) {
                 override fun onFailure(reason: Int) { create() }
             })
         } catch (e: SecurityException) {
-            cont.resumeWithException(ShareException("مفيش صلاحية للواي فاي دايركت"))
+            cont.resumeWithException(ShareException(S(R.string.k103)))
         } catch (e: Exception) {
-            cont.resumeWithException(ShareException("معرفتش أشغّل الواي فاي دايركت"))
+            cont.resumeWithException(ShareException(S(R.string.k104)))
         }
         cont.invokeOnCancellation { stop() }
     }
@@ -315,7 +319,7 @@ object WifiJoin {
                 override fun onUnavailable() {
                     if (!finished) {
                         finished = true
-                        cont.resumeWithException(ShareException("معرفتش أتوصل بشبكة المُرسل. تأكد إنك وافقت على رسالة النظام."))
+                        cont.resumeWithException(ShareException(S(R.string.k105)))
                     }
                 }
             }
@@ -324,7 +328,7 @@ object WifiJoin {
                 cm.requestNetwork(req, callback, 30000)
             } catch (e: SecurityException) {
                 finished = true
-                cont.resumeWithException(ShareException("مفيش صلاحية للتوصيل بالواي فاي. اسمح بصلاحية الموقع/الأجهزة القريبة."))
+                cont.resumeWithException(ShareException(S(R.string.k106)))
             }
             cont.invokeOnCancellation { try { cm.unregisterNetworkCallback(callback) } catch (e: Exception) { } }
         }
@@ -338,7 +342,7 @@ object WifiJoin {
             allowedKeyManagement.set(WifiConfiguration.KeyMgmt.WPA_PSK)
         }
         val id = wm.addNetwork(conf)
-        if (id == -1) throw ShareException("التليفون مارضيش يضيف شبكة المُرسل")
+        if (id == -1) throw ShareException(S(R.string.k107))
         wm.disconnect()
         wm.enableNetwork(id, true)
         wm.reconnect()
@@ -358,7 +362,7 @@ object WifiJoin {
         }
         if (gw == null) {
             try { wm.removeNetwork(id) } catch (e: Exception) { }
-            throw ShareException("معرفتش أتوصل بشبكة المُرسل")
+            throw ShareException(S(R.string.k108))
         }
         Joined(null, gw) {
             try { wm.removeNetwork(id) } catch (e: Exception) { }

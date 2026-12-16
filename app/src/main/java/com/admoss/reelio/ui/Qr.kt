@@ -1,5 +1,10 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
+import com.admoss.reelio.Dir
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -147,7 +152,7 @@ fun QrScannerDialog(onResult: (String) -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { if (!has) launcher.launch(Manifest.permission.CAMERA) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
                 Box(Modifier.fillMaxSize()) {
                     if (has) {
@@ -162,15 +167,15 @@ fun QrScannerDialog(onResult: (String) -> Unit, onDismiss: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("محتاج صلاحية الكاميرا عشان أمسح الـ QR", textAlign = TextAlign.Center)
-                            GreenButton("اسمح بالكاميرا") { launcher.launch(Manifest.permission.CAMERA) }
+                            Text(S(R.string.k140), textAlign = TextAlign.Center)
+                            GreenButton(S(R.string.k141)) { launcher.launch(Manifest.permission.CAMERA) }
                         }
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
                         Icon(Icons.Default.Close, null, tint = Color.White)
                     }
                     Text(
-                        "وجّه الكاميرا على الـ QR اللي ظاهر على تليفون المُرسل",
+                        S(R.string.k142),
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(32.dp),
                         textAlign = TextAlign.Center
                     )

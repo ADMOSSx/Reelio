@@ -1,6 +1,7 @@
 package com.admoss.reelio
 
 import android.Manifest
+import android.content.Context
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Build
@@ -48,11 +49,15 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             ReelioTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Dir {
                     Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) { App() }
                 }
             }
@@ -73,7 +78,6 @@ private sealed interface Flow {
     data object Permission : Flow
     data object Setup : Flow
     data object SetupBrowse : Flow
-    data object Settings : Flow
     data object BrowseMovie : Flow
     data object BrowseSeries : Flow
     data object NewSeries : Flow
@@ -133,7 +137,7 @@ fun App(vm: VM = viewModel()) {
                     onOpen = { nav.navigate("details/$it") },
                     onPlay = { id -> scope.launch { vm.startEpisode(id)?.let { nav.navigate("player/$id/$it") } } },
                     onAdd = openMenu,
-                    onSettings = { flow = Flow.Settings }
+                    onSettings = { nav.navigate("settings") }
                 )
             }
         }
@@ -146,6 +150,27 @@ fun App(vm: VM = viewModel()) {
             }
         }
         composable("send") { SendPickerScreen(vm) { nav.popBackStack() } }
+        composable("settings") {
+            SettingsScreen(
+                vm,
+                onBack = { nav.popBackStack() },
+                onAbout = { nav.navigate("about") },
+                onScan = {
+                    if (library == null || !granted) {
+                        ensure { }
+                    } else {
+                        scope.launch {
+                            busy = S(R.string.k001)
+                            val n = vm.scanLibrary()
+                            busy = null
+                            toast(if (n < 0) S(R.string.k002) else S(R.string.k003, n))
+                        }
+                    }
+                },
+                onChangeLibrary = { flow = if (granted) Flow.Setup else Flow.Permission }
+            )
+        }
+        composable("about") { AboutScreen { nav.popBackStack() } }
         composable("favs") {
             WithBar("favs", nav, openMenu) { LibraryScreen(vm, true) { nav.navigate("details/$it") } }
         }
@@ -182,9 +207,9 @@ fun App(vm: VM = viewModel()) {
 
         Flow.Permission -> AlertDialog(
             onDismissRequest = { flow = null },
-            title = { Text("صلاحية الملفات") },
+            title = { Text(S(R.string.k004)) },
             text = {
-                Text("عشان Reelio ينقل ويرتب ملفاتك في فولدر واحد، محتاج صلاحية «الوصول لكل الملفات». هتفتحلك شاشة الإعدادات: فعّل الزرار وارجع للتطبيق.")
+                Text(S(R.string.k005))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -192,81 +217,56 @@ fun App(vm: VM = viewModel()) {
                         try {
                             ctx.startActivity(Storage.settingsIntent(ctx))
                         } catch (e: ActivityNotFoundException) {
-                            toast("افتح إعدادات التطبيق وفعّل «الوصول لكل الملفات»")
+                            toast(S(R.string.k006))
                         }
                     } else {
                         permLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     }
-                }) { Text("فتح الإعدادات") }
+                }) { Text(S(R.string.k007)) }
             },
-            dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
         )
 
         Flow.Setup -> AlertDialog(
             onDismissRequest = { flow = null },
-            title = { Text("إنشاء مكتبة") },
+            title = { Text(S(R.string.k009)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(setupName, { setupName = it }, label = { Text("اسم الفولدر") }, singleLine = true)
-                    Text("المكان: ${setupParent.path}", color = TextDim, fontSize = 12.sp)
-                    TextButton(onClick = { flow = Flow.SetupBrowse }) { Text("تغيير المكان") }
-                    Text("هيتعمل جواه فولدرين: ${Lib.MOVIES} و ${Lib.SERIES}", color = TextDim, fontSize = 12.sp)
+                    OutlinedTextField(setupName, { setupName = it }, label = { Text(S(R.string.k010)) }, singleLine = true)
+                    Text(S(R.string.k011, setupParent.path), color = TextDim, fontSize = 12.sp)
+                    TextButton(onClick = { flow = Flow.SetupBrowse }) { Text(S(R.string.k012)) }
+                    Text(S(R.string.k013, Lib.MOVIES, Lib.SERIES), color = TextDim, fontSize = 12.sp)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        busy = "جاري الإنشاء..."
+                        busy = S(R.string.k014)
                         val ok = vm.createLibrary(setupParent, setupName.trim().ifEmpty { "Reelio" })
                         busy = null
-                        if (ok) flow = Flow.Menu else toast("معرفتش أعمل الفولدر في المكان ده")
+                        if (ok) flow = Flow.Menu else toast(S(R.string.k015))
                     }
-                }) { Text("إنشاء") }
+                }) { Text(S(R.string.k016)) }
             },
-            dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
         )
 
-        Flow.SetupBrowse -> FileBrowser("اختار مكان المكتبة", BrowseMode.DIR, setupParent, onDismiss = { flow = Flow.Setup }) { picked ->
+        Flow.SetupBrowse -> FileBrowser(S(R.string.k017), BrowseMode.DIR, setupParent, onDismiss = { flow = Flow.Setup }) { picked ->
             setupParent = picked[0]
             flow = Flow.Setup
         }
 
-        Flow.Settings -> AlertDialog(
-            onDismissRequest = { flow = null },
-            title = { Text("المكتبة") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(library ?: "لسه مفيش مكتبة", color = TextDim, fontSize = 13.sp)
-                    GreenButton("فحص الفولدر وإضافة الجديد", Modifier.fillMaxWidth()) {
-                        if (library == null || !granted) {
-                            ensure { }
-                        } else {
-                            scope.launch {
-                                busy = "جاري الفحص..."
-                                val n = vm.scanLibrary()
-                                busy = null
-                                flow = null
-                                toast(if (n < 0) "مفيش مكتبة" else "اتضاف $n عنصر")
-                            }
-                        }
-                    }
-                    TextButton(onClick = { flow = if (granted) Flow.Setup else Flow.Permission }) { Text("إنشاء / تغيير المكتبة") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { flow = null }) { Text("تم") } }
-        )
-
-        Flow.BrowseMovie -> FileBrowser("اختار الفيلم (أو أكتر)", BrowseMode.VIDEOS, Storage.defaultStart(), onDismiss = { flow = null }) { files ->
+        Flow.BrowseMovie -> FileBrowser(S(R.string.k018), BrowseMode.VIDEOS, Storage.defaultStart(), onDismiss = { flow = null }) { files ->
             if (files.size == 1) {
                 flow = Flow.NameMovie(files[0])
             } else {
                 flow = null
                 scope.launch {
-                    busy = "جاري النقل..."
+                    busy = S(R.string.k019)
                     var n = 0
                     files.forEach { if (vm.addMovieFile(it, Importer.clean(it.name)) != null) n++ }
                     busy = null
-                    toast("اتضاف $n فيلم")
+                    toast(S(R.string.k020, n))
                 }
             }
         }
@@ -275,30 +275,30 @@ fun App(vm: VM = viewModel()) {
             var t by remember(f.file) { mutableStateOf(Importer.clean(f.file.name)) }
             AlertDialog(
                 onDismissRequest = { flow = null },
-                title = { Text("اسم الفيلم") },
+                title = { Text(S(R.string.k021)) },
                 text = { OutlinedTextField(t, { t = it }, singleLine = true) },
                 confirmButton = {
                     TextButton(onClick = {
                         flow = null
                         scope.launch {
-                            busy = "جاري النقل..."
-                            val id = vm.addMovieFile(f.file, t.trim().ifEmpty { "بدون اسم" })
+                            busy = S(R.string.k019)
+                            val id = vm.addMovieFile(f.file, t.trim().ifEmpty { S(R.string.k022) })
                             busy = null
-                            if (id != null) posterAsk = id else toast("معرفتش أنقل الملف")
+                            if (id != null) posterAsk = id else toast(S(R.string.k023))
                         }
-                    }) { Text("إضافة") }
+                    }) { Text(S(R.string.k024)) }
                 },
-                dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
+                dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
             )
         }
 
-        Flow.BrowseSeries -> FileBrowser("اختار فولدر المسلسل", BrowseMode.DIR, Storage.defaultStart(), onDismiss = { flow = null }) { picked ->
+        Flow.BrowseSeries -> FileBrowser(S(R.string.k025), BrowseMode.DIR, Storage.defaultStart(), onDismiss = { flow = null }) { picked ->
             val dir = picked[0]
             val why = vm.unsafeReason(dir)
             val n = if (why == null) Lib.countVideos(dir) else 0
             when {
                 why != null -> toast(why)
-                n == 0 -> toast("مفيش فيديوهات في الفولدر ده")
+                n == 0 -> toast(S(R.string.k026))
                 else -> flow = Flow.NameSeries(dir, n)
             }
         }
@@ -307,25 +307,25 @@ fun App(vm: VM = viewModel()) {
             var t by remember(f.dir) { mutableStateOf(Importer.clean(f.dir.name)) }
             AlertDialog(
                 onDismissRequest = { flow = null },
-                title = { Text("اسم المسلسل") },
+                title = { Text(S(R.string.k027)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(t, { t = it }, singleLine = true)
-                        Text("هيتنقل ${f.videos} فيديو من:\n${f.dir.path}\nإلى: ${library}/${Lib.SERIES}", color = TextDim, fontSize = 12.sp)
+                        Text(S(R.string.k028, f.videos, f.dir.path, library, Lib.SERIES), color = TextDim, fontSize = 12.sp)
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         flow = null
                         scope.launch {
-                            busy = "جاري النقل..."
-                            val id = vm.addSeriesDir(f.dir, t.trim().ifEmpty { "بدون اسم" })
+                            busy = S(R.string.k019)
+                            val id = vm.addSeriesDir(f.dir, t.trim().ifEmpty { S(R.string.k022) })
                             busy = null
-                            if (id != null) posterAsk = id else toast("معرفتش أنقل الفولدر")
+                            if (id != null) posterAsk = id else toast(S(R.string.k029))
                         }
-                    }) { Text("نقل وإضافة") }
+                    }) { Text(S(R.string.k030)) }
                 },
-                dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
+                dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
             )
         }
 
@@ -336,28 +336,28 @@ fun App(vm: VM = viewModel()) {
             var seasons by remember { mutableStateOf("1") }
             AlertDialog(
                 onDismissRequest = { flow = null },
-                title = { Text("مسلسل جديد") },
+                title = { Text(S(R.string.k031)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(t, { t = it }, label = { Text("اسم المسلسل") }, singleLine = true)
-                        OutlinedTextField(seasons, { seasons = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("عدد المواسم") }, singleLine = true)
+                        OutlinedTextField(t, { t = it }, label = { Text(S(R.string.k027)) }, singleLine = true)
+                        OutlinedTextField(seasons, { seasons = it.filter { c -> c.isDigit() }.take(2) }, label = { Text(S(R.string.k032)) }, singleLine = true)
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         val name = t.trim()
                         if (name.isEmpty()) {
-                            toast("اكتب اسم المسلسل")
+                            toast(S(R.string.k033))
                         } else {
                             flow = null
                             scope.launch {
                                 val id = vm.createSeries(name, seasons.toIntOrNull() ?: 1)
-                                if (id != null) nav.navigate("details/$id") else toast("معرفتش أعمل الفولدر")
+                                if (id != null) nav.navigate("details/$id") else toast(S(R.string.k034))
                             }
                         }
-                    }) { Text("إنشاء") }
+                    }) { Text(S(R.string.k016)) }
                 },
-                dismissButton = { TextButton(onClick = { flow = null }) { Text("إلغاء") } }
+                dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
             )
         }
     }
@@ -367,35 +367,35 @@ fun App(vm: VM = viewModel()) {
         var title by remember(uri) { mutableStateOf(Importer.defaultTitle(ctx, uri, isSeries)) }
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text(if (isSeries) "اسم المسلسل" else "اسم الفيلم") },
+            title = { Text(if (isSeries) S(R.string.k027) else S(R.string.k021)) },
             text = { OutlinedTextField(title, { title = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
-                    busy = "جاري الإضافة..."
+                    busy = S(R.string.k035)
                     scope.launch {
                         try {
-                            val id = vm.add(uri, isSeries, title.trim().ifEmpty { "بدون اسم" })
+                            val id = vm.add(uri, isSeries, title.trim().ifEmpty { S(R.string.k022) })
                             busy = null
                             posterAsk = id
                         } catch (e: Exception) {
                             busy = null
-                            toast("حصلت مشكلة وقت الإضافة")
+                            toast(S(R.string.k036))
                         }
                     }
-                }) { Text("إضافة") }
+                }) { Text(S(R.string.k024)) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(S(R.string.k008)) } }
         )
     }
 
     posterAsk?.let { id ->
         AlertDialog(
             onDismissRequest = { posterAsk = null },
-            title = { Text("بوستر العمل") },
-            text = { Text("عايز تنزل بوستر من جوجل؟") },
-            confirmButton = { TextButton(onClick = { posterAsk = null; nav.navigate("poster/$id") }) { Text("نزّل") } },
-            dismissButton = { TextButton(onClick = { posterAsk = null }) { Text("تخطي") } }
+            title = { Text(S(R.string.k037)) },
+            text = { Text(S(R.string.k038)) },
+            confirmButton = { TextButton(onClick = { posterAsk = null; nav.navigate("poster/$id") }) { Text(S(R.string.k039)) } },
+            dismissButton = { TextButton(onClick = { posterAsk = null }) { Text(S(R.string.k040)) } }
         )
     }
 

@@ -1,5 +1,9 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -120,9 +124,9 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
                 val p = exo.currentPosition
                 exo.replaceMediaItem(i, buildItem(list[i].copy(subUri = r.first, subMime = r.second)))
                 exo.seekTo(i, p)
-                Toast.makeText(ctx, "تم إضافة الترجمة", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, S(R.string.k124), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(ctx, "معرفتش أقرا ملف الترجمة", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, S(R.string.k125), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -263,18 +267,18 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
         val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
         AlertDialog(
             onDismissRequest = { settings = false },
-            confirmButton = { TextButton(onClick = { settings = false }) { Text("تم") } },
-            title = { Text("الإعدادات") },
+            confirmButton = { TextButton(onClick = { settings = false }) { Text(S(R.string.k126)) } },
+            title = { Text(S(R.string.k127)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("السرعة", fontWeight = FontWeight.Bold)
+                    Text(S(R.string.k128), fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
                             Chip("${s}x", speed == s) { speed = s; exo.setPlaybackSpeed(s) }
                         }
                     }
                     if (audio.isNotEmpty()) {
-                        Text("الصوت", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                        Text(S(R.string.k129), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                         audio.forEach { g ->
                             for (i in 0 until g.length) {
                                 TrackRow(trackLabel(g.getTrackFormat(i), i), g.isTrackSelected(i)) {
@@ -284,9 +288,9 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
                             }
                         }
                     }
-                    Text("الترجمة", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                    TextButton(onClick = { pickSub.launch(arrayOf("*/*")) }) { Text("+ إضافة ملف ترجمة (srt / vtt / ass)") }
-                    TrackRow("إيقاف", text.none { it.isSelected }) {
+                    Text(S(R.string.k130), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    TextButton(onClick = { pickSub.launch(arrayOf("*/*")) }) { Text(S(R.string.k131)) }
+                    TrackRow(S(R.string.k132), text.none { it.isSelected }) {
                         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                     }

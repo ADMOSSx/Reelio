@@ -1,5 +1,10 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
+import com.admoss.reelio.Dir
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +55,7 @@ fun FileBrowser(title: String, mode: BrowseMode, start: File, onDismiss: () -> U
     val atRoot = roots.any { it.second.path == dir.path }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,7 +78,7 @@ fun FileBrowser(title: String, mode: BrowseMode, start: File, onDismiss: () -> U
                     }
                     if (entries.isEmpty()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("الفولدر فاضي أو مفيش صلاحية", color = TextDim)
+                            Text(S(R.string.k120), color = TextDim)
                         }
                     } else {
                         LazyColumn(Modifier.weight(1f)) {
@@ -100,10 +105,10 @@ fun FileBrowser(title: String, mode: BrowseMode, start: File, onDismiss: () -> U
                     }
                     Box(Modifier.fillMaxWidth().background(Surface1).padding(12.dp)) {
                         if (mode == BrowseMode.DIR) {
-                            GreenButton("اختار الفولدر ده", Modifier.fillMaxWidth()) { onPick(listOf(dir)) }
+                            GreenButton(S(R.string.k121), Modifier.fillMaxWidth()) { onPick(listOf(dir)) }
                         } else {
                             GreenButton(
-                                if (selected.isEmpty()) "اختار فيديو واحد أو أكتر" else "إضافة ${selected.size}",
+                                if (selected.isEmpty()) S(R.string.k122) else S(R.string.k123, selected.size),
                                 Modifier.fillMaxWidth()
                             ) { if (selected.isNotEmpty()) onPick(selected.toList()) }
                         }

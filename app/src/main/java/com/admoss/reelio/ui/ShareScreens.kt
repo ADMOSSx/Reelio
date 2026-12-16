@@ -1,5 +1,10 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
+import com.admoss.reelio.Dir
 import android.app.Activity
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -216,12 +221,12 @@ fun TransferView(
     val startedAt = remember { System.currentTimeMillis() }
 
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (finished) "تم بنجاح" else if (failed) "فشل النقل" else if (sending) "بيبعت" else "بيستقبل",
+                            if (finished) S(R.string.k228) else if (failed) S(R.string.k229) else if (sending) S(R.string.k230) else S(R.string.k231),
                             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f)
                         )
                         prog.peer?.let { Pill(it, accent = true) }
@@ -259,13 +264,13 @@ fun TransferView(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (finished) {
                             val secs = ((System.currentTimeMillis() - startedAt) / 1000).coerceAtLeast(1)
-                            StatTile("المتوسط", speedText(prog.avg), Modifier.weight(1f))
-                            StatTile("الأعمال", "${items.size}", Modifier.weight(1f))
-                            StatTile("المدة", fmtTime(secs * 1000), Modifier.weight(1f))
+                            StatTile(S(R.string.k232), speedText(prog.avg), Modifier.weight(1f))
+                            StatTile(S(R.string.k233), "${items.size}", Modifier.weight(1f))
+                            StatTile(S(R.string.k234), fmtTime(secs * 1000), Modifier.weight(1f))
                         } else {
-                            StatTile("السرعة", speedText(prog.speed), Modifier.weight(1f))
-                            StatTile("المتوسط", speedText(prog.avg), Modifier.weight(1f))
-                            StatTile("المتبقي", if (prog.eta < 0) "—" else fmtTime(prog.eta * 1000), Modifier.weight(1f))
+                            StatTile(S(R.string.k128), speedText(prog.speed), Modifier.weight(1f))
+                            StatTile(S(R.string.k232), speedText(prog.avg), Modifier.weight(1f))
+                            StatTile(S(R.string.k235), if (prog.eta < 0) "—" else fmtTime(prog.eta * 1000), Modifier.weight(1f))
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -294,7 +299,7 @@ fun TransferView(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(t.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${t.files} ملف • ${fmtSize(t.bytes)}", color = TextDim, fontSize = 12.sp)
+                                    Text(S(R.string.k236, t.files, fmtSize(t.bytes)), color = TextDim, fontSize = 12.sp)
                                     LinearProgressIndicator(
                                         progress = { if (done) 1f else f }, color = Green1,
                                         modifier = Modifier.fillMaxWidth().height(4.dp)
@@ -309,9 +314,9 @@ fun TransferView(
                     Spacer(Modifier.height(10.dp))
                     if (finished || failed) {
                         if (actionLabel != null && onAction != null) GreenButton(actionLabel, Modifier.fillMaxWidth(), onClick = onAction)
-                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إغلاق") }
+                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.k237)) }
                     } else {
-                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إلغاء النقل") }
+                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.k238)) }
                     }
                 }
             }
@@ -326,7 +331,7 @@ fun OfferScreen(offer: Offer, onAccept: () -> Unit, onDecline: () -> Unit) {
         offer.items.map { TItem(it.title, it.series, it.bytes, it.files, decodeThumb(it.thumb)) }
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -335,10 +340,10 @@ fun OfferScreen(offer: Offer, onAccept: () -> Unit, onDecline: () -> Unit) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(offer.device, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("عايز يبعتلك ${titems.size} عمل", color = TextDim)
+                        Text(S(R.string.k239, titems.size), color = TextDim)
                         Spacer(Modifier.height(8.dp))
-                        Pill("رقم التحقق ${offer.pin}", accent = true)
-                        Text("اتأكد إن نفس الرقم ظاهر على التليفون التاني.", color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                        Pill(S(R.string.k240, offer.pin), accent = true)
+                        Text(S(R.string.k241), color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Spacer(Modifier.height(14.dp))
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,19 +356,19 @@ fun OfferScreen(offer: Offer, onAccept: () -> Unit, onDecline: () -> Unit) {
                                 Spacer(Modifier.width(12.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(t.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text((if (t.series) "مسلسل" else "فيلم") + " • ${t.files} ملف • ${fmtSize(t.bytes)}", color = TextDim, fontSize = 12.sp)
+                                    Text((if (t.series) S(R.string.k119) else S(R.string.k118)) + S(R.string.k242, t.files, fmtSize(t.bytes)), color = TextDim, fontSize = 12.sp)
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "الإجمالي ${fmtSize(offer.totalBytes)} • المساحة الفاضية ${fmtSize(offer.freeBytes)}",
+                        S(R.string.k243, fmtSize(offer.totalBytes), fmtSize(offer.freeBytes)),
                         color = TextDim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(8.dp))
-                    GreenButton("قبول واستقبال", Modifier.fillMaxWidth(), onClick = onAccept)
-                    TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text("رفض") }
+                    GreenButton(S(R.string.k244), Modifier.fillMaxWidth(), onClick = onAccept)
+                    TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.k245)) }
                 }
             }
         }
@@ -381,7 +386,7 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
         val seasons = remember(eps) { eps.groupBy { it.season }.toSortedMap().entries.toList() }
         AlertDialog(
             onDismissRequest = onClose,
-            title = { Text("اختار الحلقات اللي هتتشارك") },
+            title = { Text(S(R.string.k246)) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     seasons.forEach { (s, list) ->
@@ -395,7 +400,7 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(checked = all, onCheckedChange = null)
-                                Text("  الموسم $s (${list.size})", fontWeight = FontWeight.Bold)
+                                Text(S(R.string.k247, s, list.size), fontWeight = FontWeight.Bold)
                             }
                         }
                         items(list, key = { it.id }) { e ->
@@ -412,8 +417,8 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = selected.isNotEmpty(), onClick = { started = true }) { Text("ابدأ المشاركة") } },
-            dismissButton = { TextButton(onClick = onClose) { Text("إلغاء") } }
+            confirmButton = { TextButton(enabled = selected.isNotEmpty(), onClick = { started = true }) { Text(S(R.string.k248)) } },
+            dismissButton = { TextButton(onClick = onClose) { Text(S(R.string.k008)) } }
         )
     } else {
         val bundle = remember { ShareBundle(listOf(Net.buildShareItem(media, base, eps.filter { selected.contains(it.id) }))) }
@@ -433,7 +438,7 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     val direct = remember { DirectGroup(ctx) }
     val fastOk = remember { direct.supported() }
     var port by remember { mutableIntStateOf(0) }
-    var prog by remember { mutableStateOf(ShareProgress("بيجهز...", needPeer = true)) }
+    var prog by remember { mutableStateOf(ShareProgress(S(R.string.k224), needPeer = true)) }
     var mode by remember {
         mutableStateOf(
             when {
@@ -447,6 +452,7 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     var info by remember { mutableStateOf<HotspotInfo?>(null) }
     var band by remember { mutableStateOf<String?>(null) }
     var setupMsg by remember { mutableStateOf<String?>(null) }
+    var setupBusy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var permTick by remember { mutableIntStateOf(0) }
     var asked by remember { mutableStateOf(false) }
@@ -459,7 +465,7 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
         try {
             port = withContext(Dispatchers.IO) { session.open() }
         } catch (e: Exception) {
-            prog = ShareProgress(error = "معرفتش أفتح الاتصال", detail = "${e.javaClass.simpleName}: ${e.message}")
+            prog = ShareProgress(error = S(R.string.k249), detail = "${e.javaClass.simpleName}: ${e.message}")
             return@LaunchedEffect
         }
         session.run { prog = it }
@@ -473,16 +479,17 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
         info = null
         band = null
         setupMsg = null
+        setupBusy = false
         if (mode == SendMode.LAN) {
             hotspot.stop()
             direct.stop()
             val ip = Net.localAddresses().firstOrNull()
-            if (ip == null) setupMsg = "مفيش شبكة واي فاي. وصّل بشبكة أو اختار وضع تاني."
+            if (ip == null) setupMsg = S(R.string.k250)
             else payload = SharePayload(null, null, false, ip, port, code)
             return@LaunchedEffect
         }
         if (!Perms.wifiGranted(ctx)) {
-            setupMsg = "محتاج صلاحية الأجهزة القريبة / الموقع عشان أشغّل الاتصال المباشر."
+            setupMsg = S(R.string.k251)
             if (!asked) {
                 asked = true
                 permLauncher.launch(Perms.wifiPermissions())
@@ -490,15 +497,16 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
             return@LaunchedEffect
         }
         if (!Perms.locationOk(ctx)) {
-            setupMsg = "فعّل خدمة الموقع (Location) من إعدادات التليفون وارجع."
+            setupMsg = S(R.string.k252)
             return@LaunchedEffect
         }
         val before = Net.localAddresses().toSet()
         if (mode == SendMode.FAST) {
             hotspot.stop()
-            setupMsg = "بيجهز الاتصال السريع (5 GHz)..."
+            setupMsg = S(R.string.k253)
+            setupBusy = true
             try {
-                val d = withTimeoutOrNull(20000) { direct.start() } ?: throw ShareException("الاتصال السريع اتأخر")
+                val d = withTimeoutOrNull(20000) { direct.start() } ?: throw ShareException(S(R.string.k254))
                 var ip: String? = null
                 repeat(15) {
                     if (ip == null) {
@@ -510,19 +518,22 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
                 band = f?.let { if (it >= 4900) "5 GHz" else "2.4 GHz" }
                 payload = SharePayload(d.ssid, d.pass, false, ip, port, code)
                 setupMsg = null
+                setupBusy = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                note = "الاتصال السريع مش متاح (${e.message}). بنستخدم الهوت سبوت العادي."
+                setupBusy = false
+                note = S(R.string.k255, e.message)
                 direct.stop()
                 mode = if (Build.VERSION.SDK_INT >= 26) SendMode.HOTSPOT else SendMode.LAN
             }
             return@LaunchedEffect
         }
         direct.stop()
-        setupMsg = "بيشغّل هوت سبوت Reelio..."
+        setupMsg = S(R.string.k256)
+        setupBusy = true
         try {
-            val hs = withTimeoutOrNull(20000) { hotspot.start() } ?: throw ShareException("الهوت سبوت اتأخر. جرب تاني.")
+            val hs = withTimeoutOrNull(20000) { hotspot.start() } ?: throw ShareException(S(R.string.k257))
             var ip: String? = null
             repeat(10) {
                 if (ip == null) {
@@ -533,12 +544,15 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
             info = hs
             payload = SharePayload(hs.ssid, hs.pass, hs.wpa3, ip, port, code)
             setupMsg = null
+            setupBusy = false
         } catch (e: ShareException) {
+            setupBusy = false
             setupMsg = e.message
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            setupMsg = "معرفتش أشغّل الهوت سبوت: ${e.message}"
+            setupBusy = false
+            setupMsg = S(R.string.k258, e.message)
         }
     }
     DisposableEffect(Unit) { onDispose { session.close(); hotspot.stop(); direct.stop() } }
@@ -549,7 +563,7 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
         PairingScreen(
             title = bundle.title, fileCount = bundle.fileCount, bytes = bundle.totalBytes, items = titems,
             fastOk = fastOk, mode = mode, onMode = { mode = it },
-            payload = payload, info = info, band = band, setupMsg = setupMsg, note = note,
+            payload = payload, info = info, band = band, setupMsg = setupMsg, busy = setupBusy, note = note,
             prog = prog, code = code, port = port,
             onRetry = { asked = false; permTick++ }, onClose = onClose
         )
@@ -579,7 +593,7 @@ private fun CopyRow(label: String, value: String) {
     Row(
         Modifier.fillMaxWidth().clickable {
             clip.setText(AnnotatedString(value))
-            Toast.makeText(ctx, "اتنسخ", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, S(R.string.k259), Toast.LENGTH_SHORT).show()
         }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -596,23 +610,22 @@ private fun CopyRow(label: String, value: String) {
 private fun PairingScreen(
     title: String, fileCount: Int, bytes: Long, items: List<TItem>,
     fastOk: Boolean, mode: SendMode, onMode: (SendMode) -> Unit,
-    payload: SharePayload?, info: HotspotInfo?, band: String?, setupMsg: String?, note: String?,
+    payload: SharePayload?, info: HotspotInfo?, band: String?, setupMsg: String?, busy: Boolean, note: String?,
     prog: ShareProgress, code: String, port: Int, onRetry: () -> Unit, onClose: () -> Unit
 ) {
     var showManual by remember { mutableStateOf(false) }
-    val busy = payload == null && setupMsg != null && setupMsg.startsWith("بي")
     val errorText = if (payload != null) null else (prog.error ?: if (!busy) setupMsg else null)
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
                 GlowBackground(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = onClose) { Icon(Icons.Default.Close, null) }
                             Column(Modifier.weight(1f)) {
-                                Text("مشاركة", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(S(R.string.k165), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(
-                                    "$title • $fileCount ملف • ${fmtSize(bytes)}", color = TextDim, fontSize = 12.sp,
+                                    S(R.string.k260, title, fileCount, fmtSize(bytes)), color = TextDim, fontSize = 12.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -625,11 +638,11 @@ private fun PairingScreen(
                                 items.take(8).forEach { ItemThumb(it, 52, 76) }
                                 if (items.size > 8) Pill("+${items.size - 8}")
                             }
-                            Stepper(listOf("جهّز", "امسح", "انقل"), if (payload != null) 1 else 0)
+                            Stepper(listOf(S(R.string.k261), S(R.string.k262), S(R.string.k263)), if (payload != null) 1 else 0)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (fastOk) ModeCard(Icons.Default.Bolt, "سريع", "5 GHz", mode == SendMode.FAST, Modifier.weight(1f)) { onMode(SendMode.FAST) }
-                                if (Build.VERSION.SDK_INT >= 26) ModeCard(Icons.Default.WifiTethering, "عادي", "هوت سبوت", mode == SendMode.HOTSPOT, Modifier.weight(1f)) { onMode(SendMode.HOTSPOT) }
-                                ModeCard(Icons.Default.Wifi, "نفس الشبكة", "راوتر", mode == SendMode.LAN, Modifier.weight(1f)) { onMode(SendMode.LAN) }
+                                if (fastOk) ModeCard(Icons.Default.Bolt, S(R.string.k264), "5 GHz", mode == SendMode.FAST, Modifier.weight(1f)) { onMode(SendMode.FAST) }
+                                if (Build.VERSION.SDK_INT >= 26) ModeCard(Icons.Default.WifiTethering, S(R.string.k265), S(R.string.k266), mode == SendMode.HOTSPOT, Modifier.weight(1f)) { onMode(SendMode.HOTSPOT) }
+                                ModeCard(Icons.Default.Wifi, S(R.string.k267), S(R.string.k268), mode == SendMode.LAN, Modifier.weight(1f)) { onMode(SendMode.LAN) }
                             }
                             note?.let {
                                 GlassCard(Modifier.fillMaxWidth()) { Text(it, color = Amber, fontSize = 12.sp) }
@@ -639,28 +652,28 @@ private fun PairingScreen(
                                     when {
                                         payload != null -> {
                                             QrFrame { QrCode(payload.encode(), 230.dp) }
-                                            Text("وجّه كاميرا التليفون التاني على الـ QR", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            Text(S(R.string.k269), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                             Text(
-                                                "على التليفون التاني: «المشاركة» ← «استقبال» ← «مسح QR»",
+                                                S(R.string.k270),
                                                 color = TextDim, fontSize = 12.sp, textAlign = TextAlign.Center
                                             )
                                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Pill("مشفّر AES-256", accent = true)
+                                                Pill(S(R.string.k271), accent = true)
                                                 Pill(
                                                     when (mode) {
-                                                        SendMode.FAST -> "اتصال مباشر" + (band?.let { " • $it" } ?: " • 5 GHz")
-                                                        SendMode.HOTSPOT -> "هوت سبوت مؤقت"
-                                                        SendMode.LAN -> "نفس شبكة الواي فاي"
+                                                        SendMode.FAST -> S(R.string.k272) + (band?.let { " • $it" } ?: " • 5 GHz")
+                                                        SendMode.HOTSPOT -> S(R.string.k273)
+                                                        SendMode.LAN -> S(R.string.k274)
                                                     }
                                                 )
-                                                Pill("أوفلاين")
+                                                Pill(S(R.string.k275))
                                             }
                                         }
                                         errorText != null -> {
                                             Icon(Icons.Default.Warning, null, tint = Amber, modifier = Modifier.size(40.dp))
                                             Text(errorText, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
                                             prog.detail?.let { Text(it, color = TextDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
-                                            GreenButton("جرب تاني", Modifier.fillMaxWidth(), Icons.Default.Refresh, onRetry)
+                                            GreenButton(S(R.string.k276), Modifier.fillMaxWidth(), Icons.Default.Refresh, onRetry)
                                         }
                                         else -> {
                                             PulseRings(Modifier.size(160.dp)) {
@@ -669,7 +682,7 @@ private fun PairingScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) { Icon(Icons.Default.Bolt, null, tint = Color.Black, modifier = Modifier.size(32.dp)) }
                                             }
-                                            Text(setupMsg ?: "بيجهز الاتصال...", color = TextDim, textAlign = TextAlign.Center)
+                                            Text(setupMsg ?: S(R.string.k277), color = TextDim, textAlign = TextAlign.Center)
                                             LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green1)
                                         }
                                     }
@@ -681,25 +694,25 @@ private fun PairingScreen(
                                         IconBubble(Icons.Default.Keyboard, Cyan, 40.dp)
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("بيانات يدوية", fontWeight = FontWeight.Bold)
-                                            Text("لو الكاميرا مش شغالة، اضغط على أي سطر للنسخ", color = TextDim, fontSize = 11.sp)
+                                            Text(S(R.string.k278), fontWeight = FontWeight.Bold)
+                                            Text(S(R.string.k279), color = TextDim, fontSize = 11.sp)
                                         }
                                         Icon(if (showManual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = TextDim)
                                     }
                                     if (showManual) {
                                         Spacer(Modifier.height(8.dp))
                                         info?.let {
-                                            CopyRow("اسم الشبكة", it.ssid)
-                                            CopyRow("الباسورد", it.pass)
+                                            CopyRow(S(R.string.k280), it.ssid)
+                                            CopyRow(S(R.string.k281), it.pass)
                                         }
-                                        payload.ip?.let { CopyRow("العنوان", "$it:$port") }
-                                        CopyRow("الكود", code.chunked(5).joinToString("  "))
+                                        payload.ip?.let { CopyRow(S(R.string.k282), "$it:$port") }
+                                        CopyRow(S(R.string.k283), code.chunked(5).joinToString("  "))
                                     }
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
                         }
-                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إلغاء المشاركة") }
+                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.k284)) }
                     }
                 }
             }
@@ -741,25 +754,25 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
     fun begin(p: SharePayload) {
         val root = vm.libRoot()
         if (root == null) {
-            Toast.makeText(ctx, "اعمل مكتبة Reelio الأول", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, S(R.string.k285), Toast.LENGTH_LONG).show()
             return
         }
         running = true
         doneIds = null
         rxItems = emptyList()
-        prog = ShareProgress("بيجهز الاتصال...")
+        prog = ShareProgress(S(R.string.k277))
         jobRef[0] = scope.launch {
             try {
                 var host = p.ip
                 var net: Network? = null
                 if (p.ssid != null) {
-                    prog = ShareProgress("بيتوصل بشبكة المُرسل... (وافق على رسالة النظام لو ظهرت)")
+                    prog = ShareProgress(S(R.string.k286))
                     val j = WifiJoin.join(ctx, p.ssid, p.pass ?: "", p.wpa3)
                     joinedRef[0] = j
                     net = j.network
                     host = j.gateway ?: p.ip
                 }
-                if (host.isNullOrEmpty()) throw ShareException("معرفتش أحدد عنوان المُرسل")
+                if (host.isNullOrEmpty()) throw ShareException(S(R.string.k287))
                 val s = ReceiveSession(ctx, root, host, p.port, p.code, net, Net.deviceName(ctx))
                 sessionRef[0] = s
                 val r = s.run({ prog = it }) { offer ->
@@ -772,14 +785,14 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
                 }
                 if (r != null) {
                     val last = prog ?: ShareProgress()
-                    prog = last.copy(status = "بيرتب الملفات في المكتبة...", finished = false, error = null)
+                    prog = last.copy(status = S(R.string.k288), finished = false, error = null)
                     val ids = vm.finishReceive(r)
                     if (ids.isNotEmpty()) {
                         vm.addHistory(HistoryEntry(false, r.title, r.bytes, System.currentTimeMillis()))
                         doneIds = ids
-                        prog = last.copy(status = "تم الاستقبال", done = last.total, finished = true, error = null)
+                        prog = last.copy(status = S(R.string.k289), done = last.total, finished = true, error = null)
                     } else {
-                        prog = last.copy(finished = false, error = "وصلت الملفات بس معرفتش أضيفها للمكتبة. جرب «فحص الفولدر» من الإعدادات.")
+                        prog = last.copy(finished = false, error = S(R.string.k290))
                     }
                 }
                 running = false
@@ -790,7 +803,7 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
                 prog = ShareProgress(error = e.message)
             } catch (e: Exception) {
                 running = false
-                prog = ShareProgress(error = "حصلت مشكلة", detail = "${e.javaClass.simpleName}: ${e.message}")
+                prog = ShareProgress(error = S(R.string.k291), detail = "${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 try { joinedRef[0]?.cleanup?.invoke() } catch (e: Exception) { }
                 joinedRef[0] = null
@@ -803,7 +816,7 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
             onResult = { text ->
                 scanning = false
                 val p = SharePayload.parse(text)
-                if (p == null) Toast.makeText(ctx, "الكود ده مش من Reelio", Toast.LENGTH_LONG).show() else begin(p)
+                if (p == null) Toast.makeText(ctx, S(R.string.k292), Toast.LENGTH_LONG).show() else begin(p)
             },
             onDismiss = { scanning = false }
         )
@@ -818,7 +831,7 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
         TransferView(
             sending = false, items = rxItems, prog = prog ?: ShareProgress(),
             onClose = { cleanup(); onClose() },
-            actionLabel = if (doneIds != null) "فتح" else null,
+            actionLabel = if (doneIds != null) S(R.string.k293) else null,
             onAction = { doneIds?.let(onDone) }
         )
     } else if (offerUi == null) {
@@ -834,8 +847,8 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
                 val host = addr.substringBeforeLast(':', "")
                 val port = addr.substringAfterLast(':', "").toIntOrNull()
                 when {
-                    host.isEmpty() || port == null -> Toast.makeText(ctx, "اكتب العنوان بالشكل ده 192.168.1.5:40123", Toast.LENGTH_LONG).show()
-                    code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, "الكود 10 حروف وأرقام", Toast.LENGTH_LONG).show()
+                    host.isEmpty() || port == null -> Toast.makeText(ctx, S(R.string.k294), Toast.LENGTH_LONG).show()
+                    code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, S(R.string.k295), Toast.LENGTH_LONG).show()
                     else -> begin(SharePayload(null, null, false, host, port, code))
                 }
             },
@@ -852,13 +865,13 @@ private fun ReceiveHome(
     wifi: String?, onScan: () -> Unit, onStartManual: () -> Unit, onClose: () -> Unit
 ) {
     Dialog(onDismissRequest = { if (!running) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
                 GlowBackground(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = onClose) { Icon(Icons.Default.Close, null) }
-                            Text("استقبال", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(S(R.string.k115), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         }
                         Column(
                             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -875,34 +888,34 @@ private fun ReceiveHome(
                                     )
                                 }
                             }
-                            Text(if (running) "بيتوصل ويجهّز الاستقبال" else "جاهز تستقبل؟", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(if (running) S(R.string.k296) else S(R.string.k297), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
-                                if (running) "سيب الشاشة مفتوحة لحد ما التليفون التاني يوافق."
-                                else "افتح «إرسال» على التليفون التاني وامسح الـ QR. من غير نت ولا راوتر.",
+                                if (running) S(R.string.k298)
+                                else S(R.string.k299),
                                 color = TextDim, textAlign = TextAlign.Center, fontSize = 14.sp
                             )
                             if (!running) {
-                                GreenButton("مسح QR", Modifier.fillMaxWidth(), Icons.Default.QrCodeScanner, onScan)
+                                GreenButton(S(R.string.k300), Modifier.fillMaxWidth(), Icons.Default.QrCodeScanner, onScan)
                                 GlassCard(Modifier.fillMaxWidth(), onClick = onManual) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconBubble(Icons.Default.Keyboard, Cyan, 40.dp)
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("إدخال يدوي", fontWeight = FontWeight.Bold)
-                                            Text("اكتب العنوان والكود", color = TextDim, fontSize = 11.sp)
+                                            Text(S(R.string.k301), fontWeight = FontWeight.Bold)
+                                            Text(S(R.string.k302), color = TextDim, fontSize = 11.sp)
                                         }
                                         Icon(if (manual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = TextDim)
                                     }
                                     if (manual) {
                                         Spacer(Modifier.height(10.dp))
                                         OutlinedTextField(
-                                            addr, onAddr, label = { Text("العنوان (مثلاً 192.168.1.5:40123)") },
+                                            addr, onAddr, label = { Text(S(R.string.k303)) },
                                             singleLine = true, modifier = Modifier.fillMaxWidth()
                                         )
                                         Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(code, onCode, label = { Text("الكود") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                        OutlinedTextField(code, onCode, label = { Text(S(R.string.k283)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                         Spacer(Modifier.height(10.dp))
-                                        GreenButton("ابدأ الاستقبال", Modifier.fillMaxWidth(), onClick = onStartManual)
+                                        GreenButton(S(R.string.k304), Modifier.fillMaxWidth(), onClick = onStartManual)
                                     }
                                 }
                             }
@@ -926,13 +939,13 @@ private fun ReceiveHome(
                                 }
                             }
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Pill("أوفلاين", accent = true)
-                                Pill("مشفّر AES-256")
+                                Pill(S(R.string.k275), accent = true)
+                                Pill(S(R.string.k271))
                                 wifi?.let { Pill(it) }
                             }
                             Spacer(Modifier.height(8.dp))
                         }
-                        if (running) TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إلغاء") }
+                        if (running) TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(S(R.string.k008)) }
                     }
                 }
             }

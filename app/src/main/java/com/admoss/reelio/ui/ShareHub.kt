@@ -1,5 +1,9 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.content.Context
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -140,8 +144,8 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text("المشاركة", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("ابعت أفلامك ومسلسلاتك لتليفون تاني، مرتبة وجاهزة، من غير نت.", color = TextDim, fontSize = 13.sp)
+                Text(S(R.string.k196), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text(S(R.string.k197), color = TextDim, fontSize = 13.sp)
             }
         }
         item {
@@ -150,22 +154,22 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatusChip(device, true)
-                StatusChip(if (wifiOn) "واي فاي شغال" else "الواي فاي مقفول", wifiOn)
-                StatusChip(if (fast) "5 GHz متاح" else "5 GHz مش متاح", fast)
-                StatusChip(if (storageOk) "صلاحية الملفات ✓" else "صلاحية الملفات ناقصة", storageOk)
+                StatusChip(if (wifiOn) S(R.string.k198) else S(R.string.k199), wifiOn)
+                StatusChip(if (fast) S(R.string.k200) else S(R.string.k201), fast)
+                StatusChip(if (storageOk) S(R.string.k202) else S(R.string.k203), storageOk)
             }
             Spacer(Modifier.height(10.dp))
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigAction("إرسال", "اختار أفلام ومسلسلات", Icons.Default.CloudUpload, sendBrush, Color.Black, Modifier.weight(1f), onSend)
-                BigAction("استقبال", "امسح الـ QR", Icons.Default.CloudDownload, recvBrush, Color.White, Modifier.weight(1f), onReceive)
+                BigAction(S(R.string.k204), S(R.string.k205), Icons.Default.CloudUpload, sendBrush, Color.Black, Modifier.weight(1f), onSend)
+                BigAction(S(R.string.k115), S(R.string.k206), Icons.Default.CloudDownload, recvBrush, Color.White, Modifier.weight(1f), onReceive)
             }
         }
         item {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                InfoCard(Icons.Default.Storage, free?.let { fmtSize(it) } ?: "—", "مساحة فاضية", Modifier.weight(1f))
-                InfoCard(Icons.Default.VideoLibrary, "${all.size}", "عمل في مكتبتك", Modifier.weight(1f))
+                InfoCard(Icons.Default.Storage, free?.let { fmtSize(it) } ?: "—", S(R.string.k207), Modifier.weight(1f))
+                InfoCard(Icons.Default.VideoLibrary, "${all.size}", S(R.string.k208), Modifier.weight(1f))
             }
         }
         item {
@@ -174,11 +178,11 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                     .background(Surface1).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("إزاي بتشتغل؟", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(S(R.string.k209), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 listOf(
-                    "على التليفون الأول اضغط «إرسال» واختار اللي عايزه، هيظهر QR.",
-                    "على التاني اضغط «استقبال» ثم «مسح QR» ووجّه الكاميرا عليه.",
-                    "التليفونين بيتوصلوا ببعض تلقائي بهوت سبوت مؤقت، من غير نت ولا راوتر."
+                    S(R.string.k210),
+                    S(R.string.k211),
+                    S(R.string.k212)
                 ).forEachIndexed { i, t ->
                     Row(verticalAlignment = Alignment.Top) {
                         Box(Modifier.size(24.dp).background(Green1, CircleShape), contentAlignment = Alignment.Center) {
@@ -188,12 +192,12 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                         Text(t, fontSize = 13.sp, color = Color(0xFFD1D8D4))
                     }
                 }
-                Text("كل حاجة بتشتغل أوفلاين: الـ QR بيتعمل ويتقري جوه التطبيق.", color = TextDim, fontSize = 11.sp)
+                Text(S(R.string.k213), color = TextDim, fontSize = 11.sp)
             }
         }
-        item { SectionTitle("آخر عمليات المشاركة") }
+        item { SectionTitle(S(R.string.k214)) }
         if (history.isEmpty()) {
-            item { Text("لسه ماحصلش أي مشاركة.", color = TextDim, modifier = Modifier.padding(horizontal = 16.dp)) }
+            item { Text(S(R.string.k215), color = TextDim, modifier = Modifier.padding(horizontal = 16.dp)) }
         } else {
             items(history) { h ->
                 Row(
@@ -208,7 +212,7 @@ fun ShareScreen(vm: VM, onSend: () -> Unit, onReceive: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(h.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
-                            (if (h.send) "اتبعت" else "اتستقبل") + " • " + fmtSize(h.bytes) + " • " +
+                            (if (h.send) S(R.string.k216) else S(R.string.k217)) + " • " + fmtSize(h.bytes) + " • " +
                                 DateUtils.getRelativeTimeSpanString(h.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
                             color = TextDim, fontSize = 12.sp
                         )
@@ -239,24 +243,24 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
             Column(Modifier.weight(1f)) {
-                Text("اختار اللي هتبعته", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text(if (selected.isEmpty()) "اضغط على الأعمال لتحديدها" else "${selected.size} محدد", color = TextDim, fontSize = 12.sp)
+                Text(S(R.string.k218), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(if (selected.isEmpty()) S(R.string.k219) else S(R.string.k220, selected.size), color = TextDim, fontSize = 12.sp)
             }
         }
         OutlinedTextField(
-            query, { query = it }, singleLine = true, placeholder = { Text("ابحث بالاسم...") },
+            query, { query = it }, singleLine = true, placeholder = { Text(S(R.string.k221)) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         )
         if (skipped > 0) {
             Text(
-                "$skipped عمل مش ظاهر لأنه مش جوه فولدر Reelio (اتضاف من غير نقل).",
+                S(R.string.k222, skipped),
                 color = TextDim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
         if (items.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("مفيش أعمال جوه مكتبة Reelio تتبعت.", color = TextDim, textAlign = TextAlign.Center)
+                Text(S(R.string.k223), color = TextDim, textAlign = TextAlign.Center)
             }
         } else {
             LazyVerticalGrid(
@@ -283,7 +287,7 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
         }
         Box(Modifier.fillMaxWidth().background(Surface1).navigationBarsPadding().padding(12.dp)) {
             GreenButton(
-                if (busy) "بيجهز..." else if (selected.isEmpty()) "اختار عمل واحد على الأقل" else "إرسال (${selected.size})",
+                if (busy) S(R.string.k224) else if (selected.isEmpty()) S(R.string.k225) else S(R.string.k226, selected.size),
                 Modifier.fillMaxWidth()
             ) {
                 if (selected.isEmpty() || busy) return@GreenButton
@@ -297,7 +301,7 @@ fun SendPickerScreen(vm: VM, onBack: () -> Unit) {
                         )
                     }
                     busy = false
-                    if (b.fileCount == 0) Toast.makeText(ctx, "مفيش ملفات تتبعت", Toast.LENGTH_LONG).show() else bundle = b
+                    if (b.fileCount == 0) Toast.makeText(ctx, S(R.string.k227), Toast.LENGTH_LONG).show() else bundle = b
                 }
             }
         }

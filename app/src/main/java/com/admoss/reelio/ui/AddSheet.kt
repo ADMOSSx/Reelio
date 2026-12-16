@@ -1,5 +1,10 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
+import com.admoss.reelio.Dir
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,7 +57,7 @@ fun AddSheet(
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Surface1, contentColor = Color.White) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Dir {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
                     .padding(horizontal = 16.dp).padding(bottom = 16.dp),
@@ -60,8 +65,8 @@ fun AddSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("إضافة", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("اختار إزاي تضيف أعمالك", color = TextDim, fontSize = 13.sp)
+                        Text(S(R.string.k024), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(S(R.string.k109), color = TextDim, fontSize = 13.sp)
                     }
                     library?.let {
                         Row(
@@ -77,17 +82,17 @@ fun AddSheet(
                     }
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionTile(Icons.Default.Movie, "إضافة فيلم", "اختار ملف وهنرتبه في مكتبتك", Green1, Modifier.weight(1f).fillMaxHeight(), onMovie)
-                    ActionTile(Icons.Default.VideoLibrary, "إضافة مسلسل", "فولدر بمواسمه وحلقاته", Cyan, Modifier.weight(1f).fillMaxHeight(), onSeries)
+                    ActionTile(Icons.Default.Movie, S(R.string.k110), S(R.string.k111), Green1, Modifier.weight(1f).fillMaxHeight(), onMovie)
+                    ActionTile(Icons.Default.VideoLibrary, S(R.string.k112), S(R.string.k113), Cyan, Modifier.weight(1f).fillMaxHeight(), onSeries)
                 }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionTile(Icons.Default.CreateNewFolder, "مسلسل جديد", "فولدرات فاضية تضيف فيها حلقاتك", Amber, Modifier.weight(1f).fillMaxHeight(), onNew)
-                    ActionTile(Icons.Default.CloudDownload, "استقبال", "من تليفون تاني بالـ QR", Violet, Modifier.weight(1f).fillMaxHeight(), onReceive)
+                    ActionTile(Icons.Default.CreateNewFolder, S(R.string.k031), S(R.string.k114), Amber, Modifier.weight(1f).fillMaxHeight(), onNew)
+                    ActionTile(Icons.Default.CloudDownload, S(R.string.k115), S(R.string.k116), Violet, Modifier.weight(1f).fillMaxHeight(), onReceive)
                 }
-                Text("من غير نقل (الملف يفضل في مكانه)", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(S(R.string.k117), color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    InPlaceRow(Icons.Default.Movie, "فيلم", Modifier.weight(1f), onMovieInPlace)
-                    InPlaceRow(Icons.Default.VideoLibrary, "مسلسل", Modifier.weight(1f), onSeriesInPlace)
+                    InPlaceRow(Icons.Default.Movie, S(R.string.k118), Modifier.weight(1f), onMovieInPlace)
+                    InPlaceRow(Icons.Default.VideoLibrary, S(R.string.k119), Modifier.weight(1f), onSeriesInPlace)
                 }
             }
         }

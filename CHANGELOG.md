@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — English + About
+- **English language support:** every screen is translated (English and Arabic resources). The interface direction switches automatically (RTL for Arabic, LTR for English)
+- **Language setting:** System default / العربية / English, applied instantly
+- **New Settings screen** (from the gear icon): language, library tools (scan, change library) and About
+- **About screen:** app version (read from the build), developer (ADMOSS), GitHub repository, releases/updates and issue links, open-source libraries, privacy note
+
 ## 1.2.0 — new look for adding and sharing
 - **Add menu** is now a bottom sheet with four colored action tiles (movie, series, new series, receive) and "without moving" options
 - **Send** is a full-screen pairing screen: items strip with posters, step indicator, three connection-mode cards, big pulsing QR, encrypted/offline badges, and copy-to-clipboard manual details

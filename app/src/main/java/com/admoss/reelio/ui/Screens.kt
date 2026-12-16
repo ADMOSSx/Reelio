@@ -1,5 +1,9 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -38,7 +42,7 @@ import java.io.File
 
 private fun subtitle(m: Media): String {
     val g = m.genres.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }
-    return g ?: if (m.isSeries) "مسلسل" else "فيلم"
+    return g ?: if (m.isSeries) S(R.string.k119) else S(R.string.k118)
 }
 
 @Composable
@@ -88,9 +92,9 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Icon(Icons.Default.Movie, null, tint = Green1, modifier = Modifier.size(64.dp))
-                    Text("مفيش حاجة هنا لسه", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("ضيف أول فيلم أو مسلسل من ملفات تليفونك", color = TextDim, textAlign = TextAlign.Center)
-                    GreenButton("إضافة", icon = Icons.Default.Add, onClick = onAdd)
+                    Text(S(R.string.k143), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(S(R.string.k144), color = TextDim, textAlign = TextAlign.Center)
+                    GreenButton(S(R.string.k024), icon = Icons.Default.Add, onClick = onAdd)
                 }
             }
         } else {
@@ -98,9 +102,9 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
             if (genres.isNotEmpty()) {
                 item {
                     Column {
-                        SectionTitle("التصنيفات")
+                        SectionTitle(S(R.string.k145))
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item { Chip("الكل", genre == null) { genre = null } }
+                            item { Chip(S(R.string.k146), genre == null) { genre = null } }
                             items(genres) { g -> Chip(g, genre == g) { genre = g } }
                         }
                     }
@@ -109,7 +113,7 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
             if (recent.isNotEmpty()) {
                 item {
                     Column {
-                        SectionTitle("استكمل المشاهدة")
+                        SectionTitle(S(R.string.k147))
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(recent, key = { it.id }) { m ->
                                 MediaCard(m, Modifier.width(120.dp), showProgress = true) { onOpen(m.id) }
@@ -120,7 +124,7 @@ fun HomeScreen(vm: VM, onOpen: (Long) -> Unit, onPlay: (Long) -> Unit, onAdd: ()
             }
             item {
                 Column {
-                    SectionTitle("المضاف حديثاً")
+                    SectionTitle(S(R.string.k148))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(shown, key = { it.id }) { m -> MediaCard(m, Modifier.width(120.dp)) { onOpen(m.id) } }
                     }
@@ -154,9 +158,9 @@ private fun Hero(list: List<Media>, onOpen: (Long) -> Unit, onPlay: (Long) -> Un
                 ) {
                     if (m.rating.isNotBlank()) Text("★ ${m.rating}", color = Green1, fontWeight = FontWeight.Bold)
                     Text(m.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
-                    Text(if (m.isSeries) "مسلسل" else "فيلم", color = TextDim, fontSize = 13.sp)
+                    Text(if (m.isSeries) S(R.string.k119) else S(R.string.k118), color = TextDim, fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    GreenButton("شاهد الآن", icon = Icons.Default.PlayArrow) { onPlay(m.id) }
+                    GreenButton(S(R.string.k149), icon = Icons.Default.PlayArrow) { onPlay(m.id) }
                 }
             }
         }
@@ -186,23 +190,23 @@ fun LibraryScreen(vm: VM, favOnly: Boolean, onOpen: (Long) -> Unit) {
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (favOnly) "المفضلة" else "قائمة المشاهدة", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(if (favOnly) S(R.string.k150) else S(R.string.k151), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, null, tint = Green1) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("الأحدث") }, onClick = { sort = 0; menu = false })
-                    DropdownMenuItem(text = { Text("الاسم") }, onClick = { sort = 1; menu = false })
-                    DropdownMenuItem(text = { Text("التقييم") }, onClick = { sort = 2; menu = false })
+                    DropdownMenuItem(text = { Text(S(R.string.k152)) }, onClick = { sort = 0; menu = false })
+                    DropdownMenuItem(text = { Text(S(R.string.k153)) }, onClick = { sort = 1; menu = false })
+                    DropdownMenuItem(text = { Text(S(R.string.k154)) }, onClick = { sort = 2; menu = false })
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("الكل", type == 0) { type = 0 }
-            Chip("أفلام", type == 1) { type = 1 }
-            Chip("مسلسلات", type == 2) { type = 2 }
+            Chip(S(R.string.k146), type == 0) { type = 0 }
+            Chip(S(R.string.k155), type == 1) { type = 1 }
+            Chip(S(R.string.k156), type == 2) { type = 2 }
         }
         if (list.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("مفيش حاجة هنا", color = TextDim) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(S(R.string.k157), color = TextDim) }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
@@ -217,10 +221,10 @@ fun LibraryScreen(vm: VM, favOnly: Boolean, onOpen: (Long) -> Unit) {
 }
 
 private fun infoLine(m: Media, eps: List<Episode>): String =
-    if (m.isSeries) "${eps.map { it.season }.distinct().size} مواسم • ${eps.size} حلقة"
+    if (m.isSeries) S(R.string.k158, eps.map { it.season }.distinct().size, eps.size)
     else eps.firstOrNull()?.let { e ->
         listOfNotNull(
-            if (e.durationMs > 0) "${e.durationMs / 60000} دقيقة" else null,
+            if (e.durationMs > 0) S(R.string.k159, e.durationMs / 60000) else null,
             if (e.height > 0) "${e.height}p" else null
         ).joinToString(" • ")
     } ?: ""
@@ -285,27 +289,27 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ActionItem(if (media.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "المفضلة",
+                ActionItem(if (media.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, S(R.string.k150),
                     if (media.favorite) Green1 else Color.White) { vm.toggleFav(media) }
-                ActionItem(Icons.Default.Edit, "تعديل") { edit = true }
-                ActionItem(Icons.Default.Image, "البوستر") { onPoster(media.id) }
+                ActionItem(Icons.Default.Edit, S(R.string.k160)) { edit = true }
+                ActionItem(Icons.Default.Image, S(R.string.k161)) { onPoster(media.id) }
                 if (media.isSeries && media.folderUri != null) {
-                    ActionItem(Icons.Default.Refresh, "تحديث") {
+                    ActionItem(Icons.Default.Refresh, S(R.string.k162)) {
                         scope.launch {
                             val r = vm.rescan(media)
-                            val msg = if (r == null) "معرفتش أقرا الفولدر" else "اتضاف ${r.first} حلقة، واتشال ${r.second}"
+                            val msg = if (r == null) S(R.string.k163) else S(R.string.k164, r.first, r.second)
                             Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                         }
                     }
                 }
-                if (fileBased) ActionItem(Icons.Default.Share, "مشاركة") { showShare = true }
-                if (fileBased && media.isSeries) ActionItem(Icons.Default.Add, "حلقات") { chooseSeason = true }
-                ActionItem(Icons.Default.Delete, "حذف") { del = true }
+                if (fileBased) ActionItem(Icons.Default.Share, S(R.string.k165)) { showShare = true }
+                if (fileBased && media.isSeries) ActionItem(Icons.Default.Add, S(R.string.k166)) { chooseSeason = true }
+                ActionItem(Icons.Default.Delete, S(R.string.k167)) { del = true }
             }
         }
         item {
             GreenButton(
-                if (media.progress > 0f) "كمّل المشاهدة" else if (media.isSeries) "شغّل المسلسل" else "شغّل الفيلم",
+                if (media.progress > 0f) S(R.string.k168) else if (media.isSeries) S(R.string.k169) else S(R.string.k170),
                 Modifier.fillMaxWidth().padding(16.dp), Icons.Default.PlayArrow
             ) {
                 val t = eps.firstOrNull { !it.watched } ?: eps.firstOrNull()
@@ -315,9 +319,9 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 val tabs = buildList {
-                    add(0 to "عن العمل")
-                    if (media.isSeries) add(1 to "الحلقات")
-                    add(2 to "ملاحظاتي")
+                    add(0 to S(R.string.k171))
+                    if (media.isSeries) add(1 to S(R.string.k172))
+                    add(2 to S(R.string.k173))
                 }
                 tabs.forEach { (i, label) ->
                     Column(Modifier.clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -338,11 +342,11 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                         }
                         Spacer(Modifier.height(12.dp))
                     }
-                    InfoRow("النوع", if (media.isSeries) "مسلسل" else "فيلم")
-                    InfoRow("السنة", media.year)
-                    InfoRow("التقييم", media.rating)
-                    InfoRow("الجودة", eps.maxOfOrNull { it.height }?.takeIf { it > 0 }?.let { "${it}p" } ?: "")
-                    InfoRow("الحجم", eps.sumOf { it.sizeBytes }.takeIf { it > 0 }?.let { fmtSize(it) } ?: "")
+                    InfoRow(S(R.string.k174), if (media.isSeries) S(R.string.k119) else S(R.string.k118))
+                    InfoRow(S(R.string.k175), media.year)
+                    InfoRow(S(R.string.k154), media.rating)
+                    InfoRow(S(R.string.k176), eps.maxOfOrNull { it.height }?.takeIf { it > 0 }?.let { "${it}p" } ?: "")
+                    InfoRow(S(R.string.k177), eps.sumOf { it.sizeBytes }.takeIf { it > 0 }?.let { fmtSize(it) } ?: "")
                 }
             }
             1 -> seasons.forEach { (season, list) ->
@@ -353,8 +357,8 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                             .background(Surface2).clickable { open[season] = !expanded }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("الموسم $season", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("${list.size} حلقة", color = TextDim, fontSize = 12.sp)
+                        Text(S(R.string.k178, season), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(S(R.string.k179, list.size), color = TextDim, fontSize = 12.sp)
                         Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
                     }
                 }
@@ -382,10 +386,10 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
                     OutlinedTextField(
                         value = notes, onValueChange = { notes = it },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
-                        placeholder = { Text("اكتب ملاحظاتك هنا...") }
+                        placeholder = { Text(S(R.string.k180)) }
                     )
                     Spacer(Modifier.height(10.dp))
-                    GreenButton("حفظ") { vm.update(media.copy(notes = notes)) }
+                    GreenButton(S(R.string.k181)) { vm.update(media.copy(notes = notes)) }
                 }
             }
         }
@@ -399,25 +403,25 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         val top = maxOf(eps.maxOfOrNull { it.season } ?: 0, dirSeasons, 1) + 1
         AlertDialog(
             onDismissRequest = { chooseSeason = false },
-            title = { Text("إضافة حلقات لأنهي موسم؟") },
+            title = { Text(S(R.string.k182)) },
             text = {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (s in 1..top) Chip("موسم $s", false) { chooseSeason = false; browseSeason = s }
+                    for (s in 1..top) Chip(S(R.string.k183, s), false) { chooseSeason = false; browseSeason = s }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { chooseSeason = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { chooseSeason = false }) { Text(S(R.string.k008)) } }
         )
     }
     browseSeason?.let { s ->
-        FileBrowser("اختار حلقات الموسم $s", BrowseMode.VIDEOS, Storage.defaultStart(), onDismiss = { browseSeason = null }) { files ->
+        FileBrowser(S(R.string.k184, s), BrowseMode.VIDEOS, Storage.defaultStart(), onDismiss = { browseSeason = null }) { files ->
             browseSeason = null
             if (!Storage.granted(ctx)) {
-                Toast.makeText(ctx, "محتاج صلاحية الوصول لكل الملفات", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, S(R.string.k185), Toast.LENGTH_LONG).show()
             } else {
                 scope.launch {
                     val n = vm.addEpisodes(media, files, s)
-                    Toast.makeText(ctx, if (n < 0) "مقدرتش أوصل لفولدر المسلسل" else "اتنقل $n ملف", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, if (n < 0) S(R.string.k186) else S(R.string.k187, n), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -429,41 +433,41 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         var g by remember { mutableStateOf(media.genres) }
         AlertDialog(
             onDismissRequest = { edit = false },
-            title = { Text("تعديل البيانات") },
+            title = { Text(S(R.string.k188)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(t, { t = it }, label = { Text("الاسم") }, singleLine = true)
-                    OutlinedTextField(y, { y = it }, label = { Text("السنة") }, singleLine = true)
-                    OutlinedTextField(r, { r = it }, label = { Text("التقييم (مثلاً 8.4)") }, singleLine = true)
-                    OutlinedTextField(g, { g = it }, label = { Text("التصنيفات (افصل بفاصلة)") }, singleLine = true)
+                    OutlinedTextField(t, { t = it }, label = { Text(S(R.string.k153)) }, singleLine = true)
+                    OutlinedTextField(y, { y = it }, label = { Text(S(R.string.k175)) }, singleLine = true)
+                    OutlinedTextField(r, { r = it }, label = { Text(S(R.string.k189)) }, singleLine = true)
+                    OutlinedTextField(g, { g = it }, label = { Text(S(R.string.k190)) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     vm.update(media.copy(title = t.trim().ifEmpty { media.title }, year = y.trim(), rating = r.trim(), genres = g.trim()))
                     edit = false
-                }) { Text("حفظ") }
+                }) { Text(S(R.string.k181)) }
             },
-            dismissButton = { TextButton(onClick = { edit = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { edit = false }) { Text(S(R.string.k008)) } }
         )
     }
     if (del) {
         AlertDialog(
             onDismissRequest = { del = false },
-            title = { Text("حذف من المكتبة؟") },
+            title = { Text(S(R.string.k191)) },
             text = {
                 Text(
-                    if (fileBased) "«حذف مع الملفات» بيمسح فولدر العمل كله من تليفونك. «حذف من التطبيق» بيشيله من القائمة بس والملفات تفضل مكانها."
-                    else "هيتشال من التطبيق بس، ملفات الفيديو هتفضل زي ما هي على تليفونك."
+                    if (fileBased) S(R.string.k192)
+                    else S(R.string.k193)
                 )
             },
             confirmButton = {
                 Row {
-                    if (fileBased) TextButton(onClick = { del = false; vm.delete(media, true); onBack() }) { Text("حذف مع الملفات") }
-                    TextButton(onClick = { del = false; vm.delete(media); onBack() }) { Text("حذف من التطبيق") }
+                    if (fileBased) TextButton(onClick = { del = false; vm.delete(media, true); onBack() }) { Text(S(R.string.k194)) }
+                    TextButton(onClick = { del = false; vm.delete(media); onBack() }) { Text(S(R.string.k195)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { del = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { del = false }) { Text(S(R.string.k008)) } }
         )
     }
 }

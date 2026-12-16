@@ -1,5 +1,9 @@
 package com.admoss.reelio.data
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -33,13 +37,13 @@ object Storage {
     fun roots(ctx: Context): List<Pair<String, File>> {
         val out = ArrayList<Pair<String, File>>()
         val internal = internal()
-        out.add("الذاكرة الداخلية" to internal)
+        out.add(S(R.string.k041) to internal)
         ctx.getExternalFilesDirs(null).forEach { f ->
             val p = f?.absolutePath ?: return@forEach
             val i = p.indexOf("/Android/")
             if (i > 0) {
                 val r = File(p.substring(0, i))
-                if (r.path != internal.path && r.exists()) out.add("كارت الذاكرة" to r)
+                if (r.path != internal.path && r.exists()) out.add(S(R.string.k042) to r)
             }
         }
         return out
@@ -131,14 +135,14 @@ object Lib {
 
     /** حماية: مانسمحش بنقل فولدرات النظام أو الذاكرة نفسها */
     fun unsafeReason(src: File, root: File, volumes: List<File>): String? {
-        val c = try { src.canonicalFile } catch (e: Exception) { return "المسار مش صالح" }
+        val c = try { src.canonicalFile } catch (e: Exception) { return S(R.string.k043) }
         val r = root.canonicalFile
         val vols = volumes.map { it.canonicalFile }
-        if (c in vols) return "ده الفولدر الرئيسي للذاكرة. اختار فولدر المسلسل نفسه."
-        if (c == r || r.path.startsWith(c.path + "/")) return "الفولدر ده فيه مكتبة Reelio نفسها."
+        if (c in vols) return S(R.string.k044)
+        if (c == r || r.path.startsWith(c.path + "/")) return S(R.string.k045)
         val sys = setOf("download", "downloads", "dcim", "pictures", "movies", "music", "documents", "android",
             "alarms", "notifications", "podcasts", "ringtones", "recordings", "audiobooks")
-        if (c.parentFile in vols && c.name.lowercase() in sys) return "ده فولدر نظام. اختار فولدر المسلسل اللي جواه."
+        if (c.parentFile in vols && c.name.lowercase() in sys) return S(R.string.k046)
         return null
     }
 }

@@ -1,5 +1,9 @@
 package com.admoss.reelio.share
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -83,7 +87,7 @@ class ShareBundle(val items: List<ShareItem>) {
     val flat: List<FlatFile> = items.flatMapIndexed { i, it -> it.files.map { f -> FlatFile(i, f.rel, f.file) } }
     val totalBytes: Long = flat.sumOf { it.size }
     val fileCount: Int get() = flat.size
-    val title: String get() = if (items.size == 1) items[0].title else "${items.size} عناصر"
+    val title: String get() = if (items.size == 1) items[0].title else S(R.string.k049, items.size)
 }
 
 class RFile(val item: Int, val rel: String, val size: Long)
@@ -92,7 +96,7 @@ class Offer(val device: String, val pin: String, val items: List<OfferItem>, val
 class ReceivedItem(val index: Int, val title: String, val series: Boolean, val files: List<RFile>)
 class ReceivedBundle(val stage: File, val items: List<ReceivedItem>) {
     val bytes: Long get() = items.sumOf { it.files.sumOf { f -> f.size } }
-    val title: String get() = if (items.size == 1) items[0].title else "${items.size} عناصر"
+    val title: String get() = if (items.size == 1) items[0].title else S(R.string.k049, items.size)
 }
 
 object Net {
@@ -145,7 +149,7 @@ object Net {
         val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val i = wm.connectionInfo
         if (i == null || i.linkSpeed <= 0) null
-        else "واي فاي ${if (i.frequency >= 4900) "5 GHz" else "2.4 GHz"} • ${i.linkSpeed} Mbps"
+        else S(R.string.k050, if (i.frequency >= 4900) "5 GHz" else "2.4 GHz", i.linkSpeed)
     } catch (e: Exception) {
         null
     }
@@ -220,7 +224,7 @@ class Secure(key: ByteArray, private val sendDir: Int, private val ins: DataInpu
     /** قراءة الحزمة المشفرة من الشبكة من غير فك التشفير (عشان الاستقبال يبقى على خيطين) */
     fun recvRaw(): ByteArray {
         val n = ins.readInt()
-        if (n < 17 || n > MAX_FRAME) throw ShareException("بيانات غير صالحة")
+        if (n < 17 || n > MAX_FRAME) throw ShareException(S(R.string.k051))
         val ct = ByteArray(n)
         ins.readFully(ct)
         return ct
@@ -233,7 +237,7 @@ class Secure(key: ByteArray, private val sendDir: Int, private val ins: DataInpu
         val plain = try {
             cipher.doFinal(ct)
         } catch (e: GeneralSecurityException) {
-            throw ShareException("فشل فك التشفير")
+            throw ShareException(S(R.string.k052))
         }
         return Frame(plain[0].toInt().toChar(), plain, 1, plain.size - 1)
     }
@@ -287,7 +291,7 @@ object Handshake {
         ins.readFully(sn)
         val sp = ByteArray(32)
         ins.readFully(sp)
-        if (!MessageDigest.isEqual(sp, hmac(master, tag("S"), cn, sn))) throw ShareException("الكود غلط")
+        if (!MessageDigest.isEqual(sp, hmac(master, tag("S"), cn, sn))) throw ShareException(S(R.string.k053))
         outs.write(hmac(master, tag("C"), cn, sn))
         outs.flush()
         return Secure(hmac(master, tag("K"), cn, sn), 0, ins, outs)
@@ -330,10 +334,10 @@ private class Meter(
 private fun tech(e: Exception) = "${e.javaClass.simpleName}: ${e.message ?: ""}"
 
 private fun msgFor(e: Exception): String = when (e) {
-    is ShareException -> e.message ?: "خطأ"
-    is SocketTimeoutException -> "الاتصال وقف (timeout)."
-    is IOException -> "الاتصال انقطع."
-    else -> e.message ?: "حصل خطأ"
+    is ShareException -> e.message ?: S(R.string.k054)
+    is SocketTimeoutException -> S(R.string.k055)
+    is IOException -> S(R.string.k056)
+    else -> e.message ?: S(R.string.k057)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -383,7 +387,7 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
             val sock = try {
                 srv.accept()
             } catch (e: SocketTimeoutException) {
-                throw ShareException("التليفون التاني مارجعش يتوصل")
+                throw ShareException(S(R.string.k058))
             }
             client = sock
             var sec: Secure? = null
@@ -406,8 +410,8 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
         val total = bundle.totalBytes
         val wrapped: (ShareProgress) -> Unit = { p -> if (p.total > 0 && p.done > 0) doneNow = p.done; onUpdate(p) }
         try {
-            onUpdate(ShareProgress("مستني التليفون التاني...", 0, total, needPeer = true))
-            val srv = server ?: throw ShareException("الاتصال مش مفتوح")
+            onUpdate(ShareProgress(S(R.string.k059), 0, total, needPeer = true))
+            val srv = server ?: throw ShareException(S(R.string.k060))
             val master = Handshake.master(code)
             var finished = false
             while (!finished) {
@@ -424,19 +428,19 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
                     try { client?.close() } catch (x: Exception) { }
                     onUpdate(
                         ShareProgress(
-                            "الاتصال اتقطع. مستني التليفون التاني يرجع تلقائي...", doneNow, total,
+                            S(R.string.k061), doneNow, total,
                             detail = tech(e), needPeer = true, peer = peerName, pin = pinNow
                         )
                     )
                 }
             }
-            onUpdate(ShareProgress("تم الإرسال", total, total, finished = true, peer = peerName, pin = pinNow))
+            onUpdate(ShareProgress(S(R.string.k062), total, total, finished = true, peer = peerName, pin = pinNow))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             onUpdate(
                 ShareProgress(
-                    total = total, error = if (closed) "اتلغت المشاركة" else msgFor(e),
+                    total = total, error = if (closed) S(R.string.k063) else msgFor(e),
                     detail = if (closed) null else tech(e), peer = peerName, pin = pinNow
                 )
             )
@@ -448,20 +452,20 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
     private fun transfer(chan: Secure, onUpdate: (ShareProgress) -> Unit) {
         val total = bundle.totalBytes
         val hello = chan.recv()
-        if (hello.type != 'N') throw ShareException("نسخة Reelio عند التليفون التاني قديمة. حدّث التطبيق على التليفونين.")
+        if (hello.type != 'N') throw ShareException(S(R.string.k064))
         peerName = String(hello.data, hello.off, hello.len, Charsets.UTF_8)
         pinNow = chan.pin
-        onUpdate(ShareProgress("اتوصل. مستني الموافقة...", doneNow, total, peer = peerName, pin = pinNow))
+        onUpdate(ShareProgress(S(R.string.k065), doneNow, total, peer = peerName, pin = pinNow))
         chan.send('M', manifestBytes)
         client?.soTimeout = 5 * 60 * 1000   // المستخدم قدامه وقت يوافق
         val reply = chan.recv()
         client?.soTimeout = 60000
-        if (reply.type == 'X') throw ShareException("المستقبل رفض النقل (أو المساحة عنده مش كفاية)")
+        if (reply.type == 'X') throw ShareException(S(R.string.k066))
         val flat = bundle.flat
-        if (reply.type != 'O' || reply.len != flat.size * 8) throw ShareException("رد غير صالح من المستقبل")
+        if (reply.type != 'O' || reply.len != flat.size * 8) throw ShareException(S(R.string.k067))
         val bb = ByteBuffer.wrap(reply.data, reply.off, reply.len)
         val offsets = LongArray(flat.size) { bb.long }
-        val meter = Meter(total, offsets.sum(), onUpdate, "بيبعت...", peerName, pinNow)
+        val meter = Meter(total, offsets.sum(), onUpdate, S(R.string.k068), peerName, pinNow)
         flat.forEachIndexed { i, f ->
             if (closed) throw IOException("closed")
             sendFile(chan, f, offsets[i].coerceIn(0L, f.size), meter)
@@ -490,7 +494,7 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
                         var left = s0
                         while (left > 0) {
                             val n = fis.read(tmp, 0, minOf(tmp.size.toLong(), left).toInt())
-                            if (n <= 0) throw ShareException("الملف اتغير أثناء الإرسال")
+                            if (n <= 0) throw ShareException(S(R.string.k069))
                             md.update(tmp, 0, n)
                             left -= n
                         }
@@ -498,7 +502,7 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
                         while (pos < f.size) {
                             val c = free.take()
                             val n = fis.read(c.buf, 0, minOf(c.buf.size.toLong(), f.size - pos).toInt())
-                            if (n <= 0) throw ShareException("الملف اتغير أثناء الإرسال")
+                            if (n <= 0) throw ShareException(S(R.string.k069))
                             md.update(c.buf, 0, n)
                             c.len = n
                             pos += n
@@ -533,7 +537,7 @@ class SendSession(private val bundle: ShareBundle, val code: String, private val
             when {
                 r.type == 'K' -> return
                 r.type == 'R' && attempt == 0 -> { attempt++; meter.sub(sent); start = 0 }
-                else -> throw ShareException("فشل التحقق من الملف ${f.rel}")
+                else -> throw ShareException(S(R.string.k070, f.rel))
             }
         }
     }
@@ -616,7 +620,7 @@ class ReceiveSession(
                         if (gotConnected) { attempts = 0; gotConnected = false }
                         attempts++
                         if (attempts > 40) throw e
-                        wrapped(ShareProgress("الاتصال اتقطع. بيحاول يرجع تلقائي ($attempts)...", doneNow, totalNow, detail = tech(e)))
+                        wrapped(ShareProgress(S(R.string.k071, attempts), doneNow, totalNow, detail = tech(e)))
                         delay(2000)
                     }
                 }
@@ -624,7 +628,7 @@ class ReceiveSession(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onUpdate(ShareProgress(error = if (closed) "اتلغى الاستقبال" else msgFor(e), detail = if (closed) null else tech(e)))
+                onUpdate(ShareProgress(error = if (closed) S(R.string.k072) else msgFor(e), detail = if (closed) null else tech(e)))
                 null
             } finally {
                 close()
@@ -632,7 +636,7 @@ class ReceiveSession(
         }
 
     private suspend fun transferOnce(onUpdate: (ShareProgress) -> Unit, confirm: suspend (Offer) -> Boolean): ReceivedBundle {
-        onUpdate(ShareProgress("بيتوصل..."))
+        onUpdate(ShareProgress(S(R.string.k073)))
         val s = connect()
         s.tcpNoDelay = true
         s.soTimeout = 20000
@@ -642,10 +646,10 @@ class ReceiveSession(
         sec.send('N', device.toByteArray(Charsets.UTF_8))
 
         val mf = sec.recv()
-        if (mf.type != 'M') throw ShareException("رد غير صالح من المُرسل")
+        if (mf.type != 'M') throw ShareException(S(R.string.k074))
         val json = JSONObject(String(mf.data, mf.off, mf.len, Charsets.UTF_8))
-        if (json.optInt("v", 0) < PROTO) throw ShareException("نسخة Reelio عند المُرسل قديمة. حدّث التطبيق على التليفونين.")
-        val peer = json.optString("device", "تليفون")
+        if (json.optInt("v", 0) < PROTO) throw ShareException(S(R.string.k075))
+        val peer = json.optString("device", S(R.string.k076))
         val itemsJson = json.getJSONArray("items")
         val items = ArrayList<ReceivedItem>()
         val offerItems = ArrayList<OfferItem>()
@@ -666,7 +670,7 @@ class ReceiveSession(
             offerItems.add(OfferItem(title, series, list.size, list.sumOf { it.size }, thumb))
             flat.addAll(list)
         }
-        if (flat.size > 20000) throw ShareException("عدد الملفات كبير جداً")
+        if (flat.size > 20000) throw ShareException(S(R.string.k077))
 
         val id = MessageDigest.getInstance("SHA-256").digest(mf.data.copyOfRange(mf.off, mf.off + mf.len))
             .joinToString("") { "%02x".format(it) }.take(16)
@@ -675,7 +679,7 @@ class ReceiveSession(
         val canon = stage.canonicalPath + File.separator
         for (f in flat) {
             if (!safeRel(f.rel) || f.size < 0 || !pathOf(stage, f, false).canonicalPath.startsWith(canon))
-                throw ShareException("مسار ملف غير آمن، اتلغى النقل")
+                throw ShareException(S(R.string.k078))
         }
 
         val offsets = LongArray(flat.size) { i ->
@@ -693,14 +697,14 @@ class ReceiveSession(
         val need = total - offsets.sum()
         if (need > stage.usableSpace - 100L * 1024 * 1024) {
             sec.send('X')
-            throw ShareException("المساحة مش كفاية. محتاج حوالي ${need / 1048576} MB")
+            throw ShareException(S(R.string.k079, need / 1048576))
         }
         if (!accepted) {
-            onUpdate(ShareProgress("مستني موافقتك...", 0, total, peer = peer, pin = sec.pin))
+            onUpdate(ShareProgress(S(R.string.k080), 0, total, peer = peer, pin = sec.pin))
             val ok = confirm(Offer(peer, sec.pin, offerItems, total, stage.usableSpace))
             if (!ok) {
                 sec.send('X')
-                throw ShareException("رفضت الاستقبال")
+                throw ShareException(S(R.string.k081))
             }
             accepted = true
         }
@@ -708,16 +712,16 @@ class ReceiveSession(
         offsets.forEach { ob.putLong(it) }
         sec.send('O', ob.array())
 
-        val meter = Meter(total, offsets.sum(), onUpdate, "بيستقبل...", peer, sec.pin)
-        onUpdate(ShareProgress("بيستقبل...", offsets.sum(), total, peer = peer, pin = sec.pin))
+        val meter = Meter(total, offsets.sum(), onUpdate, S(R.string.k082), peer, sec.pin)
+        onUpdate(ShareProgress(S(R.string.k082), offsets.sum(), total, peer = peer, pin = sec.pin))
         flat.forEachIndexed { i, f ->
             if (closed) throw IOException("closed")
             receiveFile(sec, stage, f, offsets[i], meter)
         }
         val end = sec.recv()
-        if (end.type != 'E') throw ShareException("نهاية غير متوقعة")
+        if (end.type != 'E') throw ShareException(S(R.string.k083))
         sec.send('K')
-        onUpdate(ShareProgress("وصل كل حاجة", total, total, 0, "", peer = peer, pin = sec.pin))
+        onUpdate(ShareProgress(S(R.string.k084), total, total, 0, "", peer = peer, pin = sec.pin))
         return ReceivedBundle(stage, items)
     }
 
@@ -751,7 +755,7 @@ class ReceiveSession(
                     var left = off
                     while (left > 0) {
                         val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                        if (n <= 0) throw ShareException("ملف جزئي تالف")
+                        if (n <= 0) throw ShareException(S(R.string.k085))
                         md.update(buf, 0, n)
                         left -= n
                     }
@@ -763,7 +767,7 @@ class ReceiveSession(
                             val ct = q.take()
                             if (ct.isEmpty()) break
                             val fr = sec.decrypt(ct)
-                            if (fr.type != 'D') throw ShareException("ترتيب بيانات غير متوقع")
+                            if (fr.type != 'D') throw ShareException(S(R.string.k086))
                             raf.write(fr.data, fr.off, fr.len)
                             md.update(fr.data, fr.off, fr.len)
                             meter.add(fr.len.toLong(), f.rel)
@@ -778,7 +782,7 @@ class ReceiveSession(
                     while (pos < f.size && err.get() == null) {
                         val ct = sec.recvRaw()
                         pos += (ct.size - 17).toLong()
-                        if (pos > f.size) throw ShareException("بيانات زيادة عن حجم الملف")
+                        if (pos > f.size) throw ShareException(S(R.string.k087))
                         while (!q.offer(ct, 300, TimeUnit.MILLISECONDS)) {
                             if (err.get() != null) break
                         }
@@ -794,7 +798,7 @@ class ReceiveSession(
                 try { raf.close() } catch (e: Exception) { }
             }
             val h = sec.recv()
-            if (h.type != 'H' || h.len != 32) throw ShareException("ترتيب بيانات غير متوقع")
+            if (h.type != 'H' || h.len != 32) throw ShareException(S(R.string.k086))
             val expected = h.data.copyOfRange(h.off, h.off + 32)
             if (MessageDigest.isEqual(md.digest(), expected)) {
                 if (!part.renameTo(fin)) {
@@ -806,7 +810,7 @@ class ReceiveSession(
             }
             part.delete()
             sec.send('R')
-            if (attempt++ >= 1) throw ShareException("الملف ${f.rel} وصل تالف مرتين")
+            if (attempt++ >= 1) throw ShareException(S(R.string.k088, f.rel))
             meter.sub(pos - off)
             off = 0
         }

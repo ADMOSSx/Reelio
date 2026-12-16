@@ -1,5 +1,9 @@
 package com.admoss.reelio.data
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -72,7 +76,7 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     fun libRoot(): File? = _library.value?.let { File(it) }?.takeIf { it.isDirectory }
     fun unsafeReason(src: File): String? {
-        val r = libRoot() ?: return "لسه مفيش مكتبة"
+        val r = libRoot() ?: return S(R.string.k047)
         return Lib.unsafeReason(src, r, Storage.roots(ctx).map { it.second })
     }
 

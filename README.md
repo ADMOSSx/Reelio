@@ -19,6 +19,10 @@
 
 ---
 
+## Languages
+
+Reelio is available in **English** and **العربية**. It follows your phone's language by default; change it from **Settings** (gear icon on the home screen). The layout switches between right-to-left and left-to-right automatically.
+
 ## Download
 
 Grab the latest APK from the [**Releases**](https://github.com/ADMOSSx/Reelio/releases) page (file `Reelio-vX.Y.Z.apk`). Allow "install unknown apps", then open it.

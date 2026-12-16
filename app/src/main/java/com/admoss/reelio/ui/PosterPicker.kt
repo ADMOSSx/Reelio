@@ -1,5 +1,9 @@
 package com.admoss.reelio.ui
 
+import com.admoss.reelio.S
+
+import com.admoss.reelio.R
+
 import android.util.Base64
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -65,7 +69,7 @@ fun PosterPicker(vm: VM, mediaId: Long, onDone: () -> Unit) {
             }
             val ok = bytes != null && vm.setPosterBytes(mediaId, bytes)
             busy = false
-            if (ok) onDone() else Toast.makeText(ctx, "الصورة دي مش شغالة، جرب غيرها", Toast.LENGTH_SHORT).show()
+            if (ok) onDone() else Toast.makeText(ctx, S(R.string.k133), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -85,11 +89,11 @@ fun PosterPicker(vm: VM, mediaId: Long, onDone: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-                Text("بوستر: $title", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = { gallery.launch("image/*") }) { Text("من المعرض") }
+                Text(S(R.string.k134, title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                TextButton(onClick = { gallery.launch("image/*") }) { Text(S(R.string.k135)) }
             }
             Text(
-                "افتح الصورة اللي عاجباك الأول، وبعدين اضغط عليها ضغطة طويلة واختار \"استخدم\".",
+                S(R.string.k136),
                 color = TextDim, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().background(Surface1).padding(10.dp)
             )
@@ -127,7 +131,7 @@ fun PosterPicker(vm: VM, mediaId: Long, onDone: () -> Unit) {
     candidate?.let { url ->
         AlertDialog(
             onDismissRequest = { candidate = null },
-            title = { Text("استخدم الصورة كبوستر؟") },
+            title = { Text(S(R.string.k137)) },
             confirmButton = {
                 TextButton(onClick = {
                     candidate = null
@@ -137,11 +141,11 @@ fun PosterPicker(vm: VM, mediaId: Long, onDone: () -> Unit) {
                         val ok = bytes != null && vm.setPosterBytes(mediaId, bytes)
                         busy = false
                         if (ok) onDone()
-                        else Toast.makeText(ctx, "معرفتش أنزل الصورة، افتحها الأول أو جرب غيرها", Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(ctx, S(R.string.k138), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("استخدم") }
+                }) { Text(S(R.string.k139)) }
             },
-            dismissButton = { TextButton(onClick = { candidate = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { candidate = null }) { Text(S(R.string.k008)) } }
         )
     }
 }

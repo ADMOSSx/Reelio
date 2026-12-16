@@ -1,8 +1,12 @@
-# Reelio v1.2.0
+# Reelio v1.3.0
 
 A fast, good-looking player and library for the movies and series already on your phone. No accounts, no ads, no streaming.
 
-## What's new in 1.2.0
+## What's new in 1.3.0
+- **English language support** for the whole app, with automatic RTL/LTR direction and a language switch (System / العربية / English).
+- **Settings and About screens:** version, developer, GitHub repository, releases and issue links, and open-source libraries.
+
+## Added in 1.2.0
 - **New look for adding and sharing:** a colorful add sheet, a full-screen send screen with a big QR and step indicator, and a full-screen receive screen with animated scan visuals.
 
 ## Added in 1.1.0
