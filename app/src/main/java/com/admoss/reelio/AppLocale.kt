@@ -48,14 +48,14 @@ object AppLocale {
         return c.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     }
 
-    fun text(@StringRes id: Int, vararg args: Any): String {
+    fun text(@StringRes id: Int, vararg args: Any?): String {
         val c = ctx ?: fallback ?: return ""
         return c.getString(id, *args)
     }
 }
 
 /** نص مترجم حسب لغة التطبيق */
-fun S(@StringRes id: Int, vararg args: Any): String = AppLocale.text(id, *args)
+fun S(@StringRes id: Int, vararg args: Any?): String = AppLocale.text(id, *args)
 
 /** اتجاه الواجهة: يمين لشمال للعربي، وشمال ليمين للإنجليزي */
 @Composable
