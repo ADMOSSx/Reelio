@@ -1,8 +1,11 @@
-# Reelio v1.1.0
+# Reelio v1.2.0
 
 A fast, good-looking player and library for the movies and series already on your phone. No accounts, no ads, no streaming.
 
-## What's new in 1.1.0
+## What's new in 1.2.0
+- **New look for adding and sharing:** a colorful add sheet, a full-screen send screen with a big QR and step indicator, and a full-screen receive screen with animated scan visuals.
+
+## Added in 1.1.0
 - **Fast sharing mode:** Wi-Fi Direct on the 5 GHz band (Android 10+), with automatic fallback to the regular local hotspot, then same-network mode.
 - **Faster transfer engine:** disk, encryption and network work in parallel; bigger frames and buffers.
 - **New transfer screen:** progress ring, live and average speed, ETA, speed graph, per-item progress with posters.

@@ -13,8 +13,8 @@ android {
         applicationId = "com.admoss.reelio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.1.0"
+        versionCode = 10
+        versionName = "1.2.0"
     }
 
     // مفتاح توقيع ثابت: كل نسخة جديدة تتثبت فوق القديمة من غير ما تمسح التطبيق.

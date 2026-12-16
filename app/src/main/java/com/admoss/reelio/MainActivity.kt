@@ -169,23 +169,15 @@ fun App(vm: VM = viewModel()) {
     when (val f = flow) {
         null -> {}
 
-        Flow.Menu -> AlertDialog(
-            onDismissRequest = { flow = null },
-            title = { Text("إضافة جديد") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GreenButton("إضافة فيلم", Modifier.fillMaxWidth(), Icons.Default.Movie) { ensure { flow = Flow.BrowseMovie } }
-                    GreenButton("إضافة مسلسل (فولدر)", Modifier.fillMaxWidth(), Icons.Default.VideoLibrary) { ensure { flow = Flow.BrowseSeries } }
-                    GreenButton("مسلسل جديد فاضي", Modifier.fillMaxWidth(), Icons.Default.CreateNewFolder) { ensure { flow = Flow.NewSeries } }
-                    GreenButton("استقبال من تليفون تاني", Modifier.fillMaxWidth(), Icons.Default.Share) { ensure { flow = Flow.Receive } }
-                    library?.let { Text("المكتبة: $it", color = TextDim, fontSize = 11.sp) }
-                    Row {
-                        TextButton(onClick = { flow = null; pickMovie.launch(arrayOf("video/*")) }) { Text("فيلم من غير نقل") }
-                        TextButton(onClick = { flow = null; pickSeries.launch(null) }) { Text("مسلسل من غير نقل") }
-                    }
-                }
-            },
-            confirmButton = {}
+        Flow.Menu -> AddSheet(
+            library = library,
+            onDismiss = { flow = null },
+            onMovie = { ensure { flow = Flow.BrowseMovie } },
+            onSeries = { ensure { flow = Flow.BrowseSeries } },
+            onNew = { ensure { flow = Flow.NewSeries } },
+            onReceive = { ensure { flow = Flow.Receive } },
+            onMovieInPlace = { flow = null; pickMovie.launch(arrayOf("video/*")) },
+            onSeriesInPlace = { flow = null; pickSeries.launch(null) }
         )
 
         Flow.Permission -> AlertDialog(

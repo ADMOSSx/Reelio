@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — new look for adding and sharing
+- **Add menu** is now a bottom sheet with four colored action tiles (movie, series, new series, receive) and "without moving" options
+- **Send** is a full-screen pairing screen: items strip with posters, step indicator, three connection-mode cards, big pulsing QR, encrypted/offline badges, and copy-to-clipboard manual details
+- **Receive** is a full-screen screen with animated pulse rings, a big scan button, collapsible manual entry, and clear error cards
+- Shared design kit (glass cards, icon bubbles, action tiles, pulse rings, stepper)
+
 ## 1.1.0 — faster, nicer sharing
 - **Fast mode:** Wi-Fi Direct group on 5 GHz (Android 10+, QR pairing as before) with automatic fallback to the regular local hotspot, then same-network mode
 - **Pipelined transfer:** disk read + hashing and encryption + network now run on separate threads on the sender; network read and decrypt + write on separate threads on the receiver; bigger frames and socket buffers

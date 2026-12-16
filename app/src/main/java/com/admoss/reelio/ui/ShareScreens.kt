@@ -16,7 +16,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +28,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -46,8 +60,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -529,52 +546,164 @@ fun SendPanel(vm: VM, bundle: ShareBundle, onClose: () -> Unit) {
     if (prog.peer != null) {
         TransferView(true, titems, prog, onClose)
     } else {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("مشاركة: ${bundle.title}") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (prog.needPeer) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (fastOk) Chip("سريع 5GHz", mode == SendMode.FAST) { mode = SendMode.FAST }
-                            if (Build.VERSION.SDK_INT >= 26) Chip("عادي", mode == SendMode.HOTSPOT) { mode = SendMode.HOTSPOT }
-                            Chip("نفس الشبكة", mode == SendMode.LAN) { mode = SendMode.LAN }
-                        }
-                        note?.let { Text(it, color = TextDim, fontSize = 11.sp) }
-                        val p = payload
-                        if (p != null) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCode(p.encode()) }
-                            Text("على التليفون التاني: «المشاركة» ← «استقبال» ← «مسح QR»", fontSize = 13.sp)
-                            Text(
-                                when (mode) {
-                                    SendMode.FAST -> "اتصال مباشر من غير نت ولا راوتر" + (band?.let { " • $it" } ?: " • أسرع وضع (5 GHz)")
-                                    SendMode.HOTSPOT -> "هوت سبوت مؤقت من غير نت ولا راوتر (غالباً 2.4 GHz، أبطأ)"
-                                    SendMode.LAN -> "التليفونين لازم على نفس شبكة الواي فاي"
-                                },
-                                color = TextDim, fontSize = 11.sp
-                            )
-                            TextButton(onClick = { showManual = !showManual }) { Text(if (showManual) "إخفاء البيانات اليدوية" else "بيانات يدوية") }
-                            if (showManual) {
-                                info?.let {
-                                    Text("الشبكة: ${it.ssid}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                    Text("الباسورد: ${it.pass}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                }
-                                p.ip?.let { Text("$it:$port", fontFamily = FontFamily.Monospace, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Green1) }
-                                Text("الكود: " + code.chunked(5).joinToString("  "), fontFamily = FontFamily.Monospace, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            setupMsg?.let { Text(it, color = TextDim) }
-                            if (setupMsg != null && setupMsg!!.startsWith("بي")) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green1)
-                        }
-                    }
-                    ProgressBlock(prog)
-                    Text("${bundle.fileCount} ملف • ${fmtSize(bundle.totalBytes)}", color = TextDim, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onClose) { Text(if (prog.finished || prog.error != null) "تم" else "إلغاء") }
-            }
+        PairingScreen(
+            title = bundle.title, fileCount = bundle.fileCount, bytes = bundle.totalBytes, items = titems,
+            fastOk = fastOk, mode = mode, onMode = { mode = it },
+            payload = payload, info = info, band = band, setupMsg = setupMsg, note = note,
+            prog = prog, code = code, port = port,
+            onRetry = { asked = false; permTick++ }, onClose = onClose
         )
+    }
+}
+
+@Composable
+private fun ModeCard(icon: ImageVector, title: String, sub: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.clip(shape)
+            .background(if (selected) Brush.linearGradient(listOf(Green1.copy(alpha = 0.28f), Green2.copy(alpha = 0.10f))) else Brush.linearGradient(listOf(Surface1, Surface1)))
+            .border(1.dp, if (selected) Green1 else Color.White.copy(alpha = 0.08f), shape)
+            .clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, null, tint = if (selected) Green1 else TextDim)
+        Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+        Text(sub, color = TextDim, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun CopyRow(label: String, value: String) {
+    val clip = LocalClipboardManager.current
+    val ctx = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().clickable {
+            clip.setText(AnnotatedString(value))
+            Toast.makeText(ctx, "اتنسخ", Toast.LENGTH_SHORT).show()
+        }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = TextDim, fontSize = 11.sp)
+            Text(value, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+        Icon(Icons.Default.ContentCopy, null, tint = TextDim, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** شاشة التجهيز: الأعمال، وضع الاتصال، QR كبير، وبيانات يدوية قابلة للنسخ */
+@Composable
+private fun PairingScreen(
+    title: String, fileCount: Int, bytes: Long, items: List<TItem>,
+    fastOk: Boolean, mode: SendMode, onMode: (SendMode) -> Unit,
+    payload: SharePayload?, info: HotspotInfo?, band: String?, setupMsg: String?, note: String?,
+    prog: ShareProgress, code: String, port: Int, onRetry: () -> Unit, onClose: () -> Unit
+) {
+    var showManual by remember { mutableStateOf(false) }
+    val busy = payload == null && setupMsg != null && setupMsg.startsWith("بي")
+    val errorText = if (payload != null) null else (prog.error ?: if (!busy) setupMsg else null)
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
+                GlowBackground(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onClose) { Icon(Icons.Default.Close, null) }
+                            Column(Modifier.weight(1f)) {
+                                Text("مشاركة", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    "$title • $fileCount ملف • ${fmtSize(bytes)}", color = TextDim, fontSize = 12.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items.take(8).forEach { ItemThumb(it, 52, 76) }
+                                if (items.size > 8) Pill("+${items.size - 8}")
+                            }
+                            Stepper(listOf("جهّز", "امسح", "انقل"), if (payload != null) 1 else 0)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (fastOk) ModeCard(Icons.Default.Bolt, "سريع", "5 GHz", mode == SendMode.FAST, Modifier.weight(1f)) { onMode(SendMode.FAST) }
+                                if (Build.VERSION.SDK_INT >= 26) ModeCard(Icons.Default.WifiTethering, "عادي", "هوت سبوت", mode == SendMode.HOTSPOT, Modifier.weight(1f)) { onMode(SendMode.HOTSPOT) }
+                                ModeCard(Icons.Default.Wifi, "نفس الشبكة", "راوتر", mode == SendMode.LAN, Modifier.weight(1f)) { onMode(SendMode.LAN) }
+                            }
+                            note?.let {
+                                GlassCard(Modifier.fillMaxWidth()) { Text(it, color = Amber, fontSize = 12.sp) }
+                            }
+                            GlassCard(Modifier.fillMaxWidth(), accent = payload != null) {
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    when {
+                                        payload != null -> {
+                                            QrFrame { QrCode(payload.encode(), 230.dp) }
+                                            Text("وجّه كاميرا التليفون التاني على الـ QR", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            Text(
+                                                "على التليفون التاني: «المشاركة» ← «استقبال» ← «مسح QR»",
+                                                color = TextDim, fontSize = 12.sp, textAlign = TextAlign.Center
+                                            )
+                                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Pill("مشفّر AES-256", accent = true)
+                                                Pill(
+                                                    when (mode) {
+                                                        SendMode.FAST -> "اتصال مباشر" + (band?.let { " • $it" } ?: " • 5 GHz")
+                                                        SendMode.HOTSPOT -> "هوت سبوت مؤقت"
+                                                        SendMode.LAN -> "نفس شبكة الواي فاي"
+                                                    }
+                                                )
+                                                Pill("أوفلاين")
+                                            }
+                                        }
+                                        errorText != null -> {
+                                            Icon(Icons.Default.Warning, null, tint = Amber, modifier = Modifier.size(40.dp))
+                                            Text(errorText, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                                            prog.detail?.let { Text(it, color = TextDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
+                                            GreenButton("جرب تاني", Modifier.fillMaxWidth(), Icons.Default.Refresh, onRetry)
+                                        }
+                                        else -> {
+                                            PulseRings(Modifier.size(160.dp)) {
+                                                Box(
+                                                    Modifier.size(64.dp).background(Brush.linearGradient(listOf(Green1, Green2)), CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) { Icon(Icons.Default.Bolt, null, tint = Color.Black, modifier = Modifier.size(32.dp)) }
+                                            }
+                                            Text(setupMsg ?: "بيجهز الاتصال...", color = TextDim, textAlign = TextAlign.Center)
+                                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green1)
+                                        }
+                                    }
+                                }
+                            }
+                            if (payload != null) {
+                                GlassCard(Modifier.fillMaxWidth(), onClick = { showManual = !showManual }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconBubble(Icons.Default.Keyboard, Cyan, 40.dp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("بيانات يدوية", fontWeight = FontWeight.Bold)
+                                            Text("لو الكاميرا مش شغالة، اضغط على أي سطر للنسخ", color = TextDim, fontSize = 11.sp)
+                                        }
+                                        Icon(if (showManual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = TextDim)
+                                    }
+                                    if (showManual) {
+                                        Spacer(Modifier.height(8.dp))
+                                        info?.let {
+                                            CopyRow("اسم الشبكة", it.ssid)
+                                            CopyRow("الباسورد", it.pass)
+                                        }
+                                        payload.ip?.let { CopyRow("العنوان", "$it:$port") }
+                                        CopyRow("الكود", code.chunked(5).joinToString("  "))
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إلغاء المشاركة") }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -693,40 +822,120 @@ fun ShareReceiveDialog(vm: VM, onClose: () -> Unit, onDone: (List<Long>) -> Unit
             onAction = { doneIds?.let(onDone) }
         )
     } else if (offerUi == null) {
-        AlertDialog(
-            onDismissRequest = { if (!running) onClose() },
-            title = { Text("استقبال من تليفون تاني") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!running) {
-                        GreenButton("مسح QR", Modifier.fillMaxWidth(), Icons.Default.QrCodeScanner) {
-                            if (Build.VERSION.SDK_INT >= 23 && !Perms.wifiGranted(ctx)) permLauncher.launch(Perms.wifiPermissions())
-                            scanning = true
-                        }
-                        Text("افتح «إرسال» على التليفون التاني وامسح الـ QR. من غير نت ولا راوتر.", color = TextDim, fontSize = 12.sp)
-                        TextButton(onClick = { manual = !manual }) { Text(if (manual) "إخفاء الإدخال اليدوي" else "إدخال يدوي (عنوان وكود)") }
-                        if (manual) {
-                            OutlinedTextField(addr, { addr = it.trim() }, label = { Text("العنوان (مثلاً 192.168.1.5:40123)") }, singleLine = true)
-                            OutlinedTextField(code, { code = it.uppercase() }, label = { Text("الكود") }, singleLine = true)
-                            GreenButton("استقبال", Modifier.fillMaxWidth()) {
-                                val host = addr.substringBeforeLast(':', "")
-                                val port = addr.substringAfterLast(':', "").toIntOrNull()
-                                when {
-                                    host.isEmpty() || port == null -> Toast.makeText(ctx, "اكتب العنوان بالشكل ده 192.168.1.5:40123", Toast.LENGTH_LONG).show()
-                                    code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, "الكود 10 حروف وأرقام", Toast.LENGTH_LONG).show()
-                                    else -> begin(SharePayload(null, null, false, host, port, code))
-                                }
-                            }
-                        }
-                        wifi?.let { Text(it, color = TextDim, fontSize = 11.sp) }
-                    }
-                    prog?.let { ProgressBlock(it) }
+        ReceiveHome(
+            running = running, prog = prog, manual = manual, onManual = { manual = !manual },
+            addr = addr, onAddr = { addr = it.trim() }, code = code, onCode = { code = it.uppercase() },
+            wifi = wifi,
+            onScan = {
+                if (Build.VERSION.SDK_INT >= 23 && !Perms.wifiGranted(ctx)) permLauncher.launch(Perms.wifiPermissions())
+                scanning = true
+            },
+            onStartManual = {
+                val host = addr.substringBeforeLast(':', "")
+                val port = addr.substringAfterLast(':', "").toIntOrNull()
+                when {
+                    host.isEmpty() || port == null -> Toast.makeText(ctx, "اكتب العنوان بالشكل ده 192.168.1.5:40123", Toast.LENGTH_LONG).show()
+                    code.filter { it.isLetterOrDigit() }.length < 10 -> Toast.makeText(ctx, "الكود 10 حروف وأرقام", Toast.LENGTH_LONG).show()
+                    else -> begin(SharePayload(null, null, false, host, port, code))
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { cleanup(); onClose() }) { Text(if (running) "إلغاء" else "إغلاق") }
-            }
+            onClose = { cleanup(); onClose() }
         )
+    }
+}
+
+/** شاشة الاستقبال: نبض متحرك + زرار مسح QR + إدخال يدوي */
+@Composable
+private fun ReceiveHome(
+    running: Boolean, prog: ShareProgress?, manual: Boolean, onManual: () -> Unit,
+    addr: String, onAddr: (String) -> Unit, code: String, onCode: (String) -> Unit,
+    wifi: String?, onScan: () -> Unit, onStartManual: () -> Unit, onClose: () -> Unit
+) {
+    Dialog(onDismissRequest = { if (!running) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Color.White) {
+                GlowBackground(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onClose) { Icon(Icons.Default.Close, null) }
+                            Text("استقبال", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            PulseRings(Modifier.size(220.dp)) {
+                                Box(
+                                    Modifier.size(84.dp).background(Brush.linearGradient(listOf(Green1, Green2)), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (running) Icons.Default.CloudDownload else Icons.Default.QrCodeScanner, null,
+                                        tint = Color.Black, modifier = Modifier.size(42.dp)
+                                    )
+                                }
+                            }
+                            Text(if (running) "بيتوصل ويجهّز الاستقبال" else "جاهز تستقبل؟", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                if (running) "سيب الشاشة مفتوحة لحد ما التليفون التاني يوافق."
+                                else "افتح «إرسال» على التليفون التاني وامسح الـ QR. من غير نت ولا راوتر.",
+                                color = TextDim, textAlign = TextAlign.Center, fontSize = 14.sp
+                            )
+                            if (!running) {
+                                GreenButton("مسح QR", Modifier.fillMaxWidth(), Icons.Default.QrCodeScanner, onScan)
+                                GlassCard(Modifier.fillMaxWidth(), onClick = onManual) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconBubble(Icons.Default.Keyboard, Cyan, 40.dp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("إدخال يدوي", fontWeight = FontWeight.Bold)
+                                            Text("اكتب العنوان والكود", color = TextDim, fontSize = 11.sp)
+                                        }
+                                        Icon(if (manual) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = TextDim)
+                                    }
+                                    if (manual) {
+                                        Spacer(Modifier.height(10.dp))
+                                        OutlinedTextField(
+                                            addr, onAddr, label = { Text("العنوان (مثلاً 192.168.1.5:40123)") },
+                                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedTextField(code, onCode, label = { Text("الكود") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                        Spacer(Modifier.height(10.dp))
+                                        GreenButton("ابدأ الاستقبال", Modifier.fillMaxWidth(), onClick = onStartManual)
+                                    }
+                                }
+                            }
+                            prog?.let { p ->
+                                if (p.error != null) {
+                                    GlassCard(Modifier.fillMaxWidth()) {
+                                        Row(verticalAlignment = Alignment.Top) {
+                                            Icon(Icons.Default.Warning, null, tint = Color(0xFFFF6B6B))
+                                            Spacer(Modifier.width(10.dp))
+                                            Column {
+                                                Text(p.error, color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold)
+                                                p.detail?.let { Text(it, color = TextDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
+                                            }
+                                        }
+                                    }
+                                } else if (running) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (p.status.isNotEmpty()) Text(p.status, color = TextDim, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green1)
+                                    }
+                                }
+                            }
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill("أوفلاين", accent = true)
+                                Pill("مشفّر AES-256")
+                                wifi?.let { Pill(it) }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        if (running) TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("إلغاء") }
+                    }
+                }
+            }
+        }
     }
 }

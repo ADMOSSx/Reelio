@@ -31,6 +31,9 @@ val Surface2 = Color(0xFF252C28)
 val Green1 = Color(0xFF5BE39B)
 val Green2 = Color(0xFF2DB872)
 val TextDim = Color(0xFF9AA5A0)
+val Cyan = Color(0xFF4DD0E1)
+val Amber = Color(0xFFFFC857)
+val Violet = Color(0xFFB388FF)
 val GreenBrush: Brush = Brush.horizontalGradient(listOf(Green1, Green2))
 
 fun fmtTime(ms: Long): String {
