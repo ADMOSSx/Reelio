@@ -56,6 +56,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -94,7 +97,13 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
     val scope = rememberCoroutineScope()
 
     val exo = remember {
-        ExoPlayer.Builder(ctx).build().apply {
+        ExoPlayer.Builder(ctx)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build().apply {
             val start = list.indexOfFirst { it.id == episodeId }.coerceAtLeast(0)
             setMediaItems(list.map { buildItem(it) })
             val e = list[start]
@@ -129,6 +138,13 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
                 Toast.makeText(ctx, S(R.string.k125), Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    // لما تخرج من التطبيق الفيديو يقف ومكانك يتحفظ
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        exo.pause()
+        val i = exo.currentMediaItemIndex.coerceIn(0, list.lastIndex)
+        vm.saveProgress(mediaId, list[i].id, exo.currentPosition, exo.duration.coerceAtLeast(0L))
     }
 
     DisposableEffect(Unit) {
@@ -265,7 +281,7 @@ private fun PlayerContent(vm: VM, mediaId: Long, list: List<Episode>, episodeId:
     if (settings) {
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
         val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { settings = false },
             confirmButton = { TextButton(onClick = { settings = false }) { Text(S(R.string.k126)) } },
             title = { Text(S(R.string.k127)) },

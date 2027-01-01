@@ -401,7 +401,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
             File(Uri.parse(media.folderUri ?: "").path ?: "").listFiles()?.count { it.isDirectory } ?: 0
         }
         val top = maxOf(eps.maxOfOrNull { it.season } ?: 0, dirSeasons, 1) + 1
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { chooseSeason = false },
             title = { Text(S(R.string.k182)) },
             text = {
@@ -431,7 +431,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         var y by remember { mutableStateOf(media.year) }
         var r by remember { mutableStateOf(media.rating) }
         var g by remember { mutableStateOf(media.genres) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { edit = false },
             title = { Text(S(R.string.k188)) },
             text = {
@@ -452,7 +452,7 @@ fun DetailsScreen(vm: VM, id: Long, onBack: () -> Unit, onPlay: (Long, Long) -> 
         )
     }
     if (del) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { del = false },
             title = { Text(S(R.string.k191)) },
             text = {

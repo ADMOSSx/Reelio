@@ -173,7 +173,7 @@ object Net {
                     add(v)
                     val b = v.nameWithoutExtension
                     v.parentFile?.listFiles()
-                        ?.filter { Importer.isSubName(it.name) && it.name.startsWith(b, true) }
+                        ?.filter { Importer.isSubName(it.name) && Importer.subBelongs(it.name, b) }
                         ?.forEach { add(it) }
                 }
             }

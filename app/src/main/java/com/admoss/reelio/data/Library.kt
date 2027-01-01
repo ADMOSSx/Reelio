@@ -108,7 +108,7 @@ object Lib {
     fun moveSubsFor(video: File, destDir: File) {
         val base = video.nameWithoutExtension
         video.parentFile?.listFiles()
-            ?.filter { Importer.isSubName(it.name) && it.name.startsWith(base, true) }
+            ?.filter { Importer.isSubName(it.name) && Importer.subBelongs(it.name, base) }
             ?.forEach { move(it, uniqueFile(destDir, it.name)) }
     }
 

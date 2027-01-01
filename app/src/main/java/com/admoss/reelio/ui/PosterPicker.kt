@@ -129,7 +129,7 @@ fun PosterPicker(vm: VM, mediaId: Long, onDone: () -> Unit) {
     }
 
     candidate?.let { url ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { candidate = null },
             title = { Text(S(R.string.k137)) },
             confirmButton = {

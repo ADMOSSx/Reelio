@@ -45,7 +45,9 @@ import com.admoss.reelio.data.Lib
 import com.admoss.reelio.data.Storage
 import com.admoss.reelio.data.VM
 import com.admoss.reelio.ui.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -205,7 +207,7 @@ fun App(vm: VM = viewModel()) {
             onSeriesInPlace = { flow = null; pickSeries.launch(null) }
         )
 
-        Flow.Permission -> AlertDialog(
+        Flow.Permission -> AppDialog(
             onDismissRequest = { flow = null },
             title = { Text(S(R.string.k004)) },
             text = {
@@ -227,7 +229,7 @@ fun App(vm: VM = viewModel()) {
             dismissButton = { TextButton(onClick = { flow = null }) { Text(S(R.string.k008)) } }
         )
 
-        Flow.Setup -> AlertDialog(
+        Flow.Setup -> AppDialog(
             onDismissRequest = { flow = null },
             title = { Text(S(R.string.k009)) },
             text = {
@@ -273,7 +275,7 @@ fun App(vm: VM = viewModel()) {
 
         is Flow.NameMovie -> {
             var t by remember(f.file) { mutableStateOf(Importer.clean(f.file.name)) }
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { flow = null },
                 title = { Text(S(R.string.k021)) },
                 text = { OutlinedTextField(t, { t = it }, singleLine = true) },
@@ -294,18 +296,21 @@ fun App(vm: VM = viewModel()) {
 
         Flow.BrowseSeries -> FileBrowser(S(R.string.k025), BrowseMode.DIR, Storage.defaultStart(), onDismiss = { flow = null }) { picked ->
             val dir = picked[0]
+            flow = null
+            scope.launch {
             val why = vm.unsafeReason(dir)
-            val n = if (why == null) Lib.countVideos(dir) else 0
+            val n = if (why == null) withContext(Dispatchers.IO) { Lib.countVideos(dir) } else 0
             when {
                 why != null -> toast(why)
                 n == 0 -> toast(S(R.string.k026))
                 else -> flow = Flow.NameSeries(dir, n)
             }
+            }
         }
 
         is Flow.NameSeries -> {
             var t by remember(f.dir) { mutableStateOf(Importer.clean(f.dir.name)) }
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { flow = null },
                 title = { Text(S(R.string.k027)) },
                 text = {
@@ -334,7 +339,7 @@ fun App(vm: VM = viewModel()) {
         Flow.NewSeries -> {
             var t by remember { mutableStateOf("") }
             var seasons by remember { mutableStateOf("1") }
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { flow = null },
                 title = { Text(S(R.string.k031)) },
                 text = {
@@ -365,7 +370,7 @@ fun App(vm: VM = viewModel()) {
     // ---------------- الإضافة بدون نقل (ملفات تفضل في مكانها) ----------------
     pending?.let { (isSeries, uri) ->
         var title by remember(uri) { mutableStateOf(Importer.defaultTitle(ctx, uri, isSeries)) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { pending = null },
             title = { Text(if (isSeries) S(R.string.k027) else S(R.string.k021)) },
             text = { OutlinedTextField(title, { title = it }, singleLine = true) },
@@ -390,7 +395,7 @@ fun App(vm: VM = viewModel()) {
     }
 
     posterAsk?.let { id ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { posterAsk = null },
             title = { Text(S(R.string.k037)) },
             text = { Text(S(R.string.k038)) },

@@ -90,6 +90,8 @@ class VM(app: Application) : AndroidViewModel(app) {
     /** ينقل الفيلم لـ Movies/اسم الفيلم/ ومعاه الترجمة ويعمل له بوستر من لقطة */
     suspend fun addMovieFile(src: File, title: String): Long? = withContext(Dispatchers.IO) {
         val root = libRoot() ?: return@withContext null
+        val parentUri = src.parentFile?.let { Uri.fromFile(it).toString() }
+        dao.allOnce().firstOrNull { !it.isSeries && it.folderUri == parentUri }?.let { return@withContext it.id }
         val dir = Lib.uniqueDir(File(root, Lib.MOVIES), Lib.safe(title))
         if (!dir.mkdirs()) return@withContext null
         val dst = File(dir, src.name)
@@ -108,6 +110,8 @@ class VM(app: Application) : AndroidViewModel(app) {
         val root = libRoot() ?: return@withContext null
         val seriesRoot = File(root, Lib.SERIES)
         val inPlace = src.parentFile?.canonicalFile == seriesRoot.canonicalFile
+        val srcUri = Uri.fromFile(src).toString()
+        dao.allOnce().firstOrNull { it.folderUri == srcUri }?.let { return@withContext it.id }
         val dest = if (inPlace) src else Lib.uniqueDir(seriesRoot, Lib.safe(title))
         if (!inPlace) {
             if (!dest.mkdirs()) return@withContext null
@@ -203,7 +207,8 @@ class VM(app: Application) : AndroidViewModel(app) {
             }
             importLibraryDir(dest, r.series, r.title)?.let { ids.add(it) }
         }
-        b.stage.deleteRecursively()
+        // امسح فولدر الانتظار بس لو كل الملفات اتنقلت
+        if (b.stage.walkTopDown().none { it.isFile }) b.stage.deleteRecursively()
         ids
     }
 
@@ -475,7 +480,7 @@ object Importer {
                     }
                     val base = f.name.substringBeforeLast('.')
                     val sub = subs.firstOrNull { it.name.substringBeforeLast('.').equals(base, true) }
-                        ?: subs.firstOrNull { it.name.startsWith(base, true) }
+                        ?: subs.firstOrNull { subBelongs(it.name, base) }
                     drafts.add(Draft(f, s, e, sub))
                 }
             }
@@ -514,6 +519,11 @@ object Importer {
     fun isVideoName(n: String) = ext(n) in exts
     fun isSubName(n: String) = ext(n) in subExts
 
+    /** الترجمة تخص الفيديو لو اسمها يساويه أو بعده فاصل (مش رقم أو حرف تاني) */
+    fun subBelongs(subName: String, videoBase: String): Boolean =
+        subName.startsWith(videoBase, ignoreCase = true) &&
+            subName.getOrNull(videoBase.length)?.isLetterOrDigit() != true
+
     fun seasonOfName(name: String, fallback: Int): Int =
         sxe.find(name)?.groupValues?.get(1)?.toIntOrNull()
             ?: nxn.find(name)?.groupValues?.get(1)?.toIntOrNull() ?: fallback
@@ -526,7 +536,7 @@ object Importer {
         val (d, h) = if (withMeta) meta(ctx, uri) else (0L to 0)
         val base = f.nameWithoutExtension
         val sub = subs.firstOrNull { it.nameWithoutExtension.equals(base, true) }
-            ?: subs.firstOrNull { it.name.startsWith(base, true) }
+            ?: subs.firstOrNull { subBelongs(it.name, base) }
         val imp = sub?.let { importSubtitle(ctx, Uri.fromFile(it), it.name) }
         return Episode(
             mediaId = 0, season = season, number = number, name = clean(f.name), uri = uri.toString(),

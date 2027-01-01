@@ -384,7 +384,7 @@ fun ShareSendDialog(vm: VM, media: Media, eps: List<Episode>, onClose: () -> Uni
 
     if (!started) {
         val seasons = remember(eps) { eps.groupBy { it.season }.toSortedMap().entries.toList() }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = onClose,
             title = { Text(S(R.string.k246)) },
             text = {

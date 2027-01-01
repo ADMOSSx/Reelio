@@ -1,4 +1,11 @@
-# Reelio v1.3.0
+# Reelio v1.3.1
+
+## Fixes in 1.3.1
+- New unified popup design for all dialogs
+- Video now pauses when you leave the app; respects calls and headphone unplug
+- Subtitles of episode 10+ are no longer attached to episode 1
+- Picking a title already in the library no longer creates a duplicate
+- Received files are kept if moving them into the library fails
 
 A fast, good-looking player and library for the movies and series already on your phone. No accounts, no ads, no streaming.
 
